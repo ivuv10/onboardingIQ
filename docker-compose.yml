@@ -1,0 +1,22 @@
+# OnboardIQ — Docker Compose
+# Used by Coolify or for local testing
+# Run locally with: docker compose up
+
+services:
+  onboardiq:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: onboardiq
+    restart: unless-stopped
+    ports:
+      - "8080:80"  # host:container - access via http://localhost:8080
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    labels:
+      # Coolify labels - will be auto-managed when deployed via Coolify
+      - "coolify.managed=true"

@@ -1,0 +1,3269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>OnboardIQ — Vendor Engagement, Decoded</title>
+
+<!--
+  USER IDENTITY (injected by Nginx in production)
+  Values are populated from Authentik headers via Nginx sub_filter.
+  In local dev (no proxy), these remain as "$auth_*" literals and the app
+  falls back to a dev user. See nginx.conf for the substitution.
+-->
+<meta name="onboardiq-user-email" content="$auth_email">
+<meta name="onboardiq-user-name" content="$auth_name">
+<meta name="onboardiq-user-groups" content="$auth_groups">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&family=JetBrains+Mono:wght@300;400;500;700&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0A0A0A;
+    --paper:#F4F1EA;
+    --paper-2:#EAE5D8;
+    --rule:#1A1A1A;
+    --accent:#FF5B1F;
+    --accent-2:#1E3A8A;
+    --green:#0E6B3E;
+    --red:#8B1A1A;
+    --amber:#B47B00;
+    --muted:#6B665B;
+    --shadow: 6px 6px 0 var(--ink);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--paper);color:var(--ink);font-family:'Inter Tight',sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  body{background-image:radial-gradient(circle at 1px 1px, rgba(10,10,10,0.08) 1px, transparent 0);background-size:22px 22px;}
+  .display{font-family:'Fraunces',serif;letter-spacing:-0.02em}
+  .mono{font-family:'JetBrains Mono',monospace}
+
+  /* ───── APP LAYOUT WITH SIDEBAR ───── */
+  .app-layout{display:flex;min-height:calc(100vh - 73px);align-items:stretch}
+
+  /* ───── USER CHIP IN HEADER ───── */
+  #user-chip{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 6px;border:1.5px solid var(--ink);background:var(--paper)}
+  #user-chip .user-avatar{width:30px;height:30px;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.05em}
+  #user-chip .user-info{display:flex;flex-direction:column;gap:1px;line-height:1.1}
+  #user-chip .user-name{font-size:13px;font-weight:600}
+  #user-chip .user-role{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;color:var(--muted);text-transform:uppercase}
+  #user-chip.dev{background:#FFF3CD;border-color:var(--amber)}
+  #user-chip.dev .user-role{color:var(--amber)}
+  .sidebar{
+    width:240px;flex-shrink:0;
+    background:var(--ink);color:var(--paper);
+    border-right:2px solid var(--ink);
+    padding:24px 0;
+    align-self:stretch;
+  }
+  .sidebar-inner{
+    position:sticky;top:73px;
+    max-height:calc(100vh - 73px);
+    overflow-y:auto;
+  }
+  .sidebar-section{margin-bottom:24px}
+  .sidebar-label{
+    font-family:'JetBrains Mono',monospace;font-size:9px;
+    color:var(--accent);letter-spacing:0.2em;text-transform:uppercase;
+    padding:0 24px 10px;font-weight:600;
+  }
+  .sidebar-item{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    padding:11px 24px;cursor:pointer;
+    border-left:3px solid transparent;
+    font-size:14px;
+    transition:all .15s;
+    color:rgba(244,241,234,0.85);
+  }
+  .sidebar-item:hover{background:rgba(255,255,255,0.04);color:var(--paper)}
+  .sidebar-item.active{border-left-color:var(--accent);background:rgba(255,91,31,0.1);color:var(--paper);font-weight:600}
+  .sidebar-item .si-icon{font-size:14px;width:18px;text-align:center;flex-shrink:0}
+  .sidebar-item .si-label{flex:1}
+  .sidebar-item .si-count{
+    background:rgba(244,241,234,0.12);color:var(--paper);
+    padding:2px 8px;font-family:'JetBrains Mono',monospace;
+    font-size:10px;font-weight:600;letter-spacing:0.05em;
+    min-width:26px;text-align:center;
+  }
+  .sidebar-item.active .si-count{background:var(--accent);color:var(--ink)}
+  .sidebar-item.urgent .si-count{background:var(--red);color:var(--paper)}
+  .sidebar-divider{height:1px;background:rgba(244,241,234,0.1);margin:8px 24px}
+
+  .main-content{flex:1;min-width:0;overflow-x:hidden}
+  .main-content .view{padding:60px 32px;max-width:1200px;margin:0 auto;}
+
+  /* ───── HEADER ───── */
+  header{border-bottom:2px solid var(--ink);padding:18px 32px;display:flex;justify-content:space-between;align-items:center;background:var(--paper);position:sticky;top:0;z-index:50;}
+  .logo{display:flex;align-items:center;gap:14px;cursor:pointer}
+  .logo-mark{width:38px;height:38px;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-family:'Fraunces',serif;font-weight:700;font-size:22px;font-style:italic;border:2px solid var(--ink);position:relative;}
+  .logo-mark::after{content:"";position:absolute;inset:-2px;border:2px solid var(--accent);transform:translate(4px,4px);z-index:-1;}
+  .logo-text{font-family:'Fraunces',serif;font-weight:600;font-size:22px;letter-spacing:-0.02em;line-height:1}
+  .logo-text em{font-style:italic;color:var(--accent)}
+  .logo-divider{width:1px;height:32px;background:var(--ink);opacity:0.25;margin:0 2px}
+  .liveu-mark{display:flex;align-items:baseline;gap:1px;font-family:'Inter Tight',sans-serif;font-weight:800;font-size:18px;letter-spacing:-0.04em;line-height:1}
+  .liveu-mark .lu-live{color:#E30613}
+  .liveu-mark .lu-u{color:var(--ink)}
+  .liveu-mark .lu-dot{width:5px;height:5px;background:#E30613;border-radius:50%;margin-left:1px;align-self:center;margin-bottom:2px}
+  .liveu-meta{display:flex;flex-direction:column;gap:2px}
+  .liveu-meta .tag{font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted)}
+  .nav-tabs{display:flex;gap:4px}
+  .nav-tab{padding:10px 18px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;font-weight:600;cursor:pointer;border:1.5px solid transparent;background:transparent;transition:all .15s}
+  .nav-tab:hover{background:var(--paper-2)}
+  .nav-tab.active{background:var(--ink);color:var(--paper)}
+  .nav-tab .badge{margin-left:8px;background:var(--accent);color:var(--ink);padding:2px 6px;font-size:10px;border:1px solid var(--ink)}
+
+  /* ───── HERO ───── */
+  .hero{padding:60px 32px 40px;border-bottom:2px solid var(--ink);position:relative;overflow:hidden;}
+  .hero-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:60px;max-width:1400px;margin:0 auto;align-items:end;}
+  .hero h1{font-size:clamp(40px,6vw,84px);line-height:0.92;font-weight:400;letter-spacing:-0.04em;}
+  .hero h1 em{font-style:italic;color:var(--accent)}
+  .hero h1 .strike{position:relative;display:inline-block}
+  .hero h1 .strike::after{content:"";position:absolute;left:-4%;right:-4%;top:55%;height:6px;background:var(--ink);transform:rotate(-2deg);}
+  .hero-sub{margin-top:24px;max-width:540px;font-size:17px;line-height:1.5;color:var(--muted);}
+  .hero-sub b{color:var(--ink);font-weight:500}
+  .hero-aside{background:var(--ink);color:var(--paper);padding:28px;position:relative;transform:rotate(-1deg);box-shadow:var(--shadow);}
+  .hero-aside .label{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.2em;color:var(--accent);text-transform:uppercase;margin-bottom:14px;}
+  .hero-aside .quote{font-family:'Fraunces',serif;font-size:20px;line-height:1.3;font-style:italic;font-weight:300}
+  .hero-aside .cite{margin-top:18px;padding-top:14px;border-top:1px solid rgba(244,241,234,0.2);font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:rgba(244,241,234,0.6);}
+  .floating-num{position:absolute;right:-40px;bottom:-60px;font-family:'Fraunces',serif;font-style:italic;font-size:360px;font-weight:300;color:rgba(10,10,10,0.05);line-height:0.8;pointer-events:none;user-select:none;}
+
+  /* main view container */
+  .view.hidden{display:none}
+
+  .section-head{display:flex;justify-content:space-between;align-items:end;margin-bottom:40px;border-bottom:2px solid var(--ink);padding-bottom:24px;flex-wrap:wrap;gap:16px;}
+  .section-head h2{font-family:'Fraunces',serif;font-size:48px;font-weight:400;letter-spacing:-0.03em;}
+  .section-head h2 em{font-style:italic;color:var(--accent)}
+  .section-head .meta{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);}
+
+  /* ───── WIZARD ───── */
+  .wizard-shell{display:grid;grid-template-columns:280px 1fr;border:2px solid var(--ink);background:var(--paper);box-shadow:var(--shadow);min-height:600px;}
+  .stepper{background:var(--ink);color:var(--paper);padding:32px 0;}
+  .step-item{padding:16px 28px;border-left:4px solid transparent;display:flex;gap:14px;align-items:flex-start;transition:all .3s}
+  .step-item.active{border-left-color:var(--accent);background:rgba(255,91,31,0.08)}
+  .step-item.done{opacity:0.5}
+  .step-num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);min-width:22px;}
+  .step-info .step-title{font-size:14px;font-weight:500;margin-bottom:2px}
+  .step-info .step-desc{font-size:11px;color:rgba(244,241,234,0.6);line-height:1.4}
+  .panel{padding:40px}
+  .panel-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;}
+  .panel-eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:0.15em;text-transform:uppercase;}
+  .panel-counter{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);}
+  .panel-title{font-family:'Fraunces',serif;font-size:32px;font-weight:400;letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;}
+  .panel-title em{font-style:italic;color:var(--accent)}
+  .panel-help{color:var(--muted);font-size:14px;margin-bottom:32px;max-width:560px;line-height:1.5}
+
+  .field-group{margin-bottom:24px}
+  .field-label{display:block;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;font-weight:600;margin-bottom:10px;}
+  .field-label .req{color:var(--accent);margin-left:4px}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+  .opt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+  .opt-grid.cols-2{grid-template-columns:repeat(2,1fr)}
+  .opt-grid.cols-3{grid-template-columns:repeat(3,1fr)}
+
+  .opt{border:1.5px solid var(--ink);background:var(--paper);padding:13px 15px;cursor:pointer;font-size:14px;font-weight:500;text-align:left;transition:all .15s;display:flex;align-items:center;gap:10px;font-family:inherit}
+  .opt:hover{background:var(--paper-2);transform:translate(-1px,-1px);box-shadow:2px 2px 0 var(--ink)}
+  .opt.selected{background:var(--ink);color:var(--paper);transform:translate(-2px,-2px);box-shadow:3px 3px 0 var(--accent);}
+  .opt .opt-icon{width:20px;height:20px;border:1.5px solid currentColor;display:grid;place-items:center;font-family:'JetBrains Mono',monospace;font-size:11px;flex-shrink:0;}
+  .opt.selected .opt-icon{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+
+  .text-input{width:100%;padding:13px 15px;border:1.5px solid var(--ink);background:var(--paper);font-family:'Inter Tight',sans-serif;font-size:15px;transition:all .15s}
+  .text-input:focus{outline:none;background:var(--paper-2);box-shadow:3px 3px 0 var(--ink)}
+  textarea.text-input{resize:vertical;min-height:80px;line-height:1.5;font-family:'Inter Tight',sans-serif}
+
+  .toggle-row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px dashed var(--ink);gap:16px}
+  .toggle-row:last-child{border-bottom:none}
+  .toggle-label{font-size:15px;font-weight:500}
+  .toggle-sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .toggle-group{display:flex;gap:6px;flex-shrink:0}
+  .toggle-btn{padding:8px 16px;border:1.5px solid var(--ink);background:var(--paper);font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;font-weight:500;}
+  .toggle-btn.active{background:var(--ink);color:var(--paper)}
+  .toggle-btn.active.yes{background:var(--green)}
+  .toggle-btn.active.no{background:var(--red)}
+
+  .panel-nav{margin-top:40px;padding-top:24px;border-top:2px solid var(--ink);display:flex;justify-content:space-between;align-items:center;}
+  .btn{padding:13px 26px;border:2px solid var(--ink);font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;font-weight:600;cursor:pointer;background:var(--paper);transition:all .15s;display:inline-flex;align-items:center;gap:10px;}
+  .btn:hover:not(:disabled){transform:translate(-2px,-2px);box-shadow:3px 3px 0 var(--ink)}
+  .btn:disabled{opacity:0.3;cursor:not-allowed}
+  .btn-primary{background:var(--ink);color:var(--paper)}
+  .btn-primary:hover:not(:disabled){box-shadow:3px 3px 0 var(--accent)}
+  .btn-accent{background:var(--accent);color:var(--ink)}
+  .btn-small{padding:8px 14px;font-size:10px}
+  .btn-danger{border-color:var(--red);color:var(--red)}
+  .btn-danger:hover:not(:disabled){background:var(--red);color:var(--paper)}
+
+  .progress-rail{height:6px;background:var(--paper-2);border:1.5px solid var(--ink);margin-bottom:28px;position:relative;overflow:hidden;}
+  .progress-fill{height:100%;background:var(--accent);transition:width .4s cubic-bezier(.6,.2,.2,1);}
+
+  /* ───── VENDOR DASHBOARD ───── */
+  .empty-state{border:2px dashed var(--ink);padding:80px 32px;text-align:center;background:var(--paper);}
+  .empty-state h3{font-family:'Fraunces',serif;font-size:36px;font-weight:400;font-style:italic;margin-bottom:12px}
+  .empty-state p{color:var(--muted);max-width:480px;margin:0 auto 28px;font-size:15px;line-height:1.5}
+
+  .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-bottom:40px;border:2px solid var(--ink);background:var(--paper);box-shadow:var(--shadow);}
+  .stats-row > div{padding:24px 28px;border-right:1px solid var(--ink);}
+  .stats-row > div:last-child{border-right:none}
+  .stats-row .num{font-family:'Fraunces',serif;font-size:42px;font-weight:500;line-height:1;letter-spacing:-0.03em}
+  .stats-row .num em{font-style:italic;color:var(--accent)}
+  .stats-row .lbl{font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+
+  .filters{display:flex;gap:8px;margin-bottom:24px;flex-wrap:wrap;align-items:center}
+  .filter-chip{padding:8px 14px;border:1.5px solid var(--ink);background:var(--paper);font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;font-weight:500;}
+  .filter-chip.active{background:var(--ink);color:var(--paper)}
+
+  .vendor-table{border:2px solid var(--ink);background:var(--paper);box-shadow:var(--shadow);overflow:hidden;}
+  .vendor-row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;gap:16px;padding:18px 24px;border-bottom:1px solid var(--ink);align-items:center;cursor:pointer;transition:background .15s}
+  .vendor-row:hover{background:var(--paper-2)}
+  .vendor-row.head{background:var(--ink);color:var(--paper);cursor:default;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;}
+  .vendor-row.head:hover{background:var(--ink)}
+  .vendor-row:last-child{border-bottom:none}
+  .vendor-name{font-weight:600;font-size:15px}
+  .vendor-meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .pill{font-family:'JetBrains Mono',monospace;font-size:10px;padding:4px 10px;border:1px solid var(--ink);letter-spacing:0.1em;text-transform:uppercase;background:var(--paper-2);display:inline-block;font-weight:600}
+  .pill.green{background:#D4EDDA;color:var(--green)}
+  .pill.amber{background:#FFF3CD;color:var(--amber)}
+  .pill.red{background:#F8D7DA;color:var(--red)}
+  .pill.blue{background:#D6E4FF;color:var(--accent-2)}
+
+  /* ───── VENDOR DETAIL ───── */
+  .vendor-detail{display:grid;grid-template-columns:2fr 1fr;gap:24px;}
+  .vd-main{display:flex;flex-direction:column;gap:24px}
+  .card{border:2px solid var(--ink);background:var(--paper);box-shadow:var(--shadow);}
+  .card-head{background:var(--ink);color:var(--paper);padding:18px 24px;display:flex;justify-content:space-between;align-items:center;}
+  .card-head h3{font-family:'Fraunces',serif;font-size:22px;font-weight:500;font-style:italic}
+  .card-head .badge{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent);letter-spacing:0.12em}
+  .card-body{padding:24px}
+
+  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .info-cell .l{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+  .info-cell .v{font-weight:600;font-size:15px}
+
+  .doc-row{display:flex;justify-content:space-between;align-items:flex-start;padding:14px 0;border-bottom:1px dashed var(--ink);gap:16px;flex-wrap:wrap}
+  .doc-row:last-child{border-bottom:none}
+  .doc-info{display:flex;gap:12px;align-items:flex-start;flex:1 1 240px;min-width:0}
+  .doc-icon{width:24px;height:24px;background:var(--green);color:var(--paper);display:grid;place-items:center;font-size:14px;font-weight:700;border:1.5px solid var(--ink);flex-shrink:0}
+  .doc-icon.x{background:var(--paper-2);color:var(--muted)}
+  .doc-icon.amber{background:var(--amber)}
+  .doc-name{font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .doc-desc{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4;word-break:break-word}
+  .doc-actions{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-start;align-items:center;width:100%;padding-left:36px}
+  .doc-actions .btn-small{padding:6px 10px;font-size:9px}
+  .doc-source{display:inline-flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;padding:3px 8px;border:1px solid var(--ink);background:var(--paper-2);margin-left:8px;font-weight:600}
+  .doc-source.supplier{background:#D6E4FF;color:var(--accent-2)}
+  .doc-source.template{background:#FFF3CD;color:var(--amber)}
+  .docusign-icon{font-family:'Fraunces',serif;font-style:italic;font-weight:700;color:#FFCC00;background:#000;padding:1px 5px;font-size:9px;letter-spacing:0.02em;border:1px solid #000}
+  .upload-input{display:none}
+  .ds-status{display:inline-flex;align-items:center;gap:4px;font-family:'JetBrains Mono',monospace;font-size:10px;padding:3px 7px;border:1px solid var(--ink);background:#FFF3CD;font-weight:600}
+  .ds-status.sent{background:#D6E4FF;color:var(--accent-2)}
+  .ds-status.signed{background:#D4EDDA;color:var(--green)}
+
+  .timeline{position:relative;padding-left:20px}
+  .timeline::before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:var(--ink)}
+  .tl-item{position:relative;padding-bottom:18px;font-size:13px}
+  .tl-item:last-child{padding-bottom:0}
+  .tl-item::before{content:"";position:absolute;left:-19px;top:4px;width:12px;height:12px;background:var(--accent);border:2px solid var(--ink);border-radius:50%}
+  .tl-time{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:0.1em;margin-bottom:2px}
+  .tl-text{font-weight:500}
+
+  /* ───── EMAIL MODAL ───── */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(10,10,10,0.6);z-index:100;display:none;align-items:center;justify-content:center;padding:20px;}
+  .modal-backdrop.open{display:flex}
+  .modal{background:var(--paper);border:2px solid var(--ink);box-shadow:8px 8px 0 var(--accent);max-width:680px;width:100%;max-height:90vh;overflow-y:auto;}
+  .modal-head{background:var(--ink);color:var(--paper);padding:20px 28px;display:flex;justify-content:space-between;align-items:center}
+  .modal-head h3{font-family:'Fraunces',serif;font-size:24px;font-weight:500;font-style:italic}
+  .modal-close{background:transparent;border:1px solid var(--paper);color:var(--paper);width:30px;height:30px;cursor:pointer;font-family:'JetBrains Mono',monospace}
+  .modal-body{padding:28px}
+  .modal-instructions{background:#FFF3CD;border:1.5px solid var(--amber);padding:16px;margin-bottom:20px;font-size:13px;line-height:1.5}
+  .modal-instructions b{color:var(--amber)}
+  .modal-instructions ol{margin-top:8px;padding-left:20px}
+  .email-preview{border:1.5px solid var(--ink);padding:18px;background:var(--paper-2);font-family:'JetBrains Mono',monospace;font-size:12px;white-space:pre-wrap;line-height:1.6;margin-bottom:16px;max-height:240px;overflow-y:auto}
+  .file-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+  .file-chip{padding:6px 12px;background:var(--paper);border:1.5px solid var(--ink);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600}
+
+  /* responsive */
+  @media (max-width:980px){
+    .hero-grid, .vendor-detail, .field-row, .info-grid{grid-template-columns:1fr}
+    .wizard-shell{grid-template-columns:1fr}
+    .stats-row{grid-template-columns:repeat(2,1fr)}
+    .nav-tabs{flex-wrap:wrap}
+    .nav-tab{padding:8px 12px;font-size:10px}
+    .stepper{padding:16px;display:flex;overflow-x:auto;gap:8px}
+    .step-item{flex-shrink:0;padding:10px 14px;border-left:none;border-bottom:3px solid transparent}
+    .step-item.active{border-bottom-color:var(--accent);background:transparent}
+    .panel{padding:24px}
+    .hero{padding:32px 24px}
+    .vendor-row{grid-template-columns:1fr;gap:8px}
+    .vendor-row.head{display:none}
+    .logo-divider, .liveu-meta{display:none}
+    .logo{gap:10px}
+    .app-layout{flex-direction:column}
+    .sidebar{width:100%;height:auto;position:static;padding:12px 0;display:flex;overflow-x:auto;gap:4px;border-right:none;border-bottom:2px solid var(--ink)}
+    .sidebar-section{margin-bottom:0;display:flex;gap:4px}
+    .sidebar-label{display:none}
+    .sidebar-divider{display:none}
+    .sidebar-item{flex-shrink:0;padding:8px 14px;border-left:none;border-bottom:3px solid transparent;font-size:12px}
+    .sidebar-item.active{border-bottom-color:var(--accent)}
+    .main-content .view{padding:32px 20px}
+  }
+
+  .panel-content{animation:fadeIn .4s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo" onclick="showView('home')">
+    <div class="logo-mark">O</div>
+    <div class="logo-text">Onboard<em>IQ</em></div>
+    <div class="logo-divider"></div>
+    <div class="liveu-meta">
+      <div class="liveu-mark">
+        <span class="lu-live">live</span><span class="lu-u">U</span><span class="lu-dot"></span>
+      </div>
+      <div class="tag">Internal · Procurement</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:14px">
+    <div class="nav-tabs">
+      <button class="nav-tab active" id="nav-home" onclick="showView('home')">Home</button>
+      <button class="nav-tab" id="nav-new" onclick="showView('new')">+ New Request</button>
+      <button class="nav-tab" id="nav-vendors" onclick="showView('vendors')">Vendors <span class="badge" id="vendor-count-badge">0</span></button>
+    </div>
+    <div id="user-chip"></div>
+  </div>
+</header>
+
+<div class="app-layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="main-content">
+
+<!-- HOME VIEW -->
+<section class="view" id="view-home" style="padding:0">
+  <div class="hero">
+    <div class="floating-num">LU</div>
+    <div class="hero-grid">
+      <div>
+        <div style="display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1.5px solid var(--ink);background:var(--paper-2);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;font-weight:600;margin-bottom:24px">
+          <span style="width:6px;height:6px;background:var(--green);border-radius:50%"></span>
+          LiveU Internal · Procurement Operations
+        </div>
+        <h1 class="display">
+          One workflow.<br>
+          <em>Every vendor.</em>
+        </h1>
+        <p class="hero-sub">
+          OnboardIQ is LiveU's vendor engagement workspace. Run intake, generate the right contracts, route to Legal &amp; Security, track signatures, and keep a single source of truth for every supplier across <b>US, EMEA, LATAM, and APAC</b>.
+        </p>
+        <div style="margin-top:32px;display:flex;gap:12px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="showView('new')">Start a new request →</button>
+          <button class="btn" onclick="showView('all')">View all vendors ↗</button>
+        </div>
+      </div>
+      <aside class="hero-aside">
+        <div class="label">— LiveU Procurement</div>
+        <p class="quote">"Built so every requester at LiveU knows exactly which contracts, attestations, and approvals are needed — before the first email is sent."</p>
+        <div class="cite">Global Procurement · LiveU Ltd.</div>
+      </aside>
+    </div>
+  </div>
+
+  <div style="padding:60px 32px;max-width:1400px;margin:0 auto">
+    <div class="stats-row" id="home-stats"></div>
+
+    <div class="section-head">
+      <h2 class="display">For every team <em>at LiveU</em>.</h2>
+      <div class="meta">Procurement · Legal · Security · Finance</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-bottom:40px">
+      <div class="card">
+        <div class="card-head"><h3>For Requesters</h3><span class="badge">~2 min</span></div>
+        <div class="card-body">
+          <p style="line-height:1.6;color:var(--muted)">Engaging a new SaaS, consultant, hardware vendor, or freelancer? Answer a short intake and OnboardIQ tells you exactly which contracts and attestations apply. No more guessing what to send to whom.</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>For Legal &amp; Security</h3><span class="badge">queue view</span></div>
+        <div class="card-body">
+          <p style="line-height:1.6;color:var(--muted)">A unified queue of pending NDAs, DPAs, MSAs, COCs, and AUPs across every active vendor. Set priority and deadlines per vendor. Track DocuSign status. Approve when done.</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>For Procurement</h3><span class="badge">single source</span></div>
+        <div class="card-body">
+          <p style="line-height:1.6;color:var(--muted)">Every vendor in one place — risk tier, country, spend, status, full document history. Filter by High Risk, In Review, or Approved. Export CSV for ERP reconciliation.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-head" style="margin-top:60px">
+      <h2 class="display">Quick <em>actions</em>.</h2>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:40px">
+      <button class="btn btn-primary" style="padding:24px;flex-direction:column;align-items:flex-start;gap:6px" onclick="showView('new')">
+        <span style="font-size:11px;color:var(--accent)">+ NEW</span>
+        <span style="font-family:'Fraunces',serif;font-size:20px;font-weight:500;text-transform:none;letter-spacing:-0.02em">Start vendor request</span>
+      </button>
+      <button class="btn" style="padding:24px;flex-direction:column;align-items:flex-start;gap:6px" onclick="showView('pending-legal')">
+        <span style="font-size:11px;color:var(--accent)">⚖ LEGAL QUEUE</span>
+        <span style="font-family:'Fraunces',serif;font-size:20px;font-weight:500;text-transform:none;letter-spacing:-0.02em">Pending Legal</span>
+      </button>
+      <button class="btn" style="padding:24px;flex-direction:column;align-items:flex-start;gap:6px" onclick="showView('pending-security')">
+        <span style="font-size:11px;color:var(--accent)">⛨ SECURITY QUEUE</span>
+        <span style="font-family:'Fraunces',serif;font-size:20px;font-weight:500;text-transform:none;letter-spacing:-0.02em">Pending Security</span>
+      </button>
+      <button class="btn" style="padding:24px;flex-direction:column;align-items:flex-start;gap:6px" onclick="showView('renewals')">
+        <span style="font-size:11px;color:var(--accent)">↻ EXPIRING SOON</span>
+        <span style="font-family:'Fraunces',serif;font-size:20px;font-weight:500;text-transform:none;letter-spacing:-0.02em">Contract renewals</span>
+      </button>
+      <button class="btn" style="padding:24px;flex-direction:column;align-items:flex-start;gap:6px" onclick="showView('high_risk')">
+        <span style="font-size:11px;color:var(--accent)">! ELEVATED</span>
+        <span style="font-family:'Fraunces',serif;font-size:20px;font-weight:500;text-transform:none;letter-spacing:-0.02em">High-risk vendors</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- WIZARD VIEW -->
+<section class="view hidden" id="view-new">
+  <div class="section-head">
+    <h2 class="display">Start a <em>vendor request</em>.</h2>
+    <div class="meta" id="step-indicator">Step 01 of 06</div>
+  </div>
+  <div class="progress-rail"><div class="progress-fill" id="progress-fill" style="width:16.67%"></div></div>
+  <div class="wizard-shell">
+    <aside class="stepper" id="stepper">
+      <div class="step-item active" data-step="0"><div class="step-num">01</div><div class="step-info"><div class="step-title">Basics</div><div class="step-desc">Vendor & contact</div></div></div>
+      <div class="step-item" data-step="1"><div class="step-num">02</div><div class="step-info"><div class="step-title">Service Type</div><div class="step-desc">What they'll provide</div></div></div>
+      <div class="step-item" data-step="2"><div class="step-num">03</div><div class="step-info"><div class="step-title">Risk & Data</div><div class="step-desc">Access & PII exposure</div></div></div>
+      <div class="step-item" data-step="3"><div class="step-num">04</div><div class="step-info"><div class="step-title">Geography</div><div class="step-desc">Country of origin</div></div></div>
+      <div class="step-item" data-step="4"><div class="step-num">05</div><div class="step-info"><div class="step-title">Commercials</div><div class="step-desc">Spend & terms</div></div></div>
+      <div class="step-item" data-step="5"><div class="step-num">06</div><div class="step-info"><div class="step-title">Review</div><div class="step-desc">Save & generate</div></div></div>
+    </aside>
+    <main class="panel" id="panel"></main>
+  </div>
+</section>
+
+<!-- VENDORS LIST VIEW -->
+<section class="view hidden" id="view-vendors">
+  <div class="section-head">
+    <h2 class="display">All <em>vendors</em>.</h2>
+    <div style="display:flex;gap:12px">
+      <button class="btn" onclick="exportAllVendors()">Export CSV ↗</button>
+      <button class="btn btn-primary" onclick="showView('new')">+ New Request</button>
+    </div>
+  </div>
+
+  <div class="stats-row" id="vendors-stats"></div>
+
+  <div class="filters" id="filters">
+    <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-right:8px">Filter:</span>
+    <button class="filter-chip active" data-filter="all" onclick="setFilter('all')">All</button>
+    <button class="filter-chip" data-filter="in_review" onclick="setFilter('in_review')">In Review</button>
+    <button class="filter-chip" data-filter="approved" onclick="setFilter('approved')">Approved</button>
+    <button class="filter-chip" data-filter="high_risk" onclick="setFilter('high_risk')">High Risk</button>
+  </div>
+
+  <div id="vendor-list"></div>
+</section>
+
+<!-- VENDOR DETAIL VIEW -->
+<section class="view hidden" id="view-detail">
+  <div id="detail-content"></div>
+</section>
+
+<!-- FILTERED VIEW (All Contracts / In Review / Approved / High Risk) -->
+<section class="view hidden" id="view-filtered">
+  <div id="filtered-content"></div>
+</section>
+
+<!-- PENDING LEGAL VIEW -->
+<section class="view hidden" id="view-pending-legal">
+  <div id="pending-legal-content"></div>
+</section>
+
+<!-- PENDING SECURITY VIEW -->
+<section class="view hidden" id="view-pending-security">
+  <div id="pending-security-content"></div>
+</section>
+
+<!-- CONTRACT RENEWALS VIEW -->
+<section class="view hidden" id="view-renewals">
+  <div id="renewals-content"></div>
+</section>
+
+</main>
+</div>
+
+<!-- EMAIL MODAL -->
+<div class="modal-backdrop" id="modal-email">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">Send package</h3>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-instructions">
+        <b>⚠ How this works (browser-only):</b>
+        <ol>
+          <li>Click "Download All Documents" — files save to your Downloads folder</li>
+          <li>Click "Open Email Client" — your default email app opens with the message pre-filled</li>
+          <li>In your email client, <b>attach the downloaded files manually</b> and send</li>
+        </ol>
+        <div style="margin-top:8px;font-size:11px;opacity:0.8">Browsers don't allow auto-attaching files to emails for security. With a backend (e.g. SendGrid), this would be one click.</div>
+      </div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Files to attach:</div>
+      <div class="file-list" id="modal-files"></div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Email preview:</div>
+      <div class="email-preview" id="modal-email-preview"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="downloadAllForModal()">↓ Download All Documents</button>
+        <button class="btn btn-accent" onclick="openMailClient()">↗ Open Email Client</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DOCUSIGN MODAL -->
+<div class="modal-backdrop" id="modal-docusign">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="ds-modal-title">Send via DocuSign</h3>
+      <button class="modal-close" onclick="closeDocuSignModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-instructions">
+        <b>⚠ How this works (browser-only):</b>
+        <ol>
+          <li>Confirm recipient and message below</li>
+          <li>Click "Send via DocuSign" — the file downloads to your computer + DocuSign opens in new tab</li>
+          <li>In DocuSign, <b>upload the downloaded file</b>, drop signature fields, and send</li>
+          <li>When the vendor signs, click "Mark as signed" back here to update status</li>
+        </ol>
+        <div style="margin-top:8px;font-size:11px;opacity:0.8">A backend integration (DocuSign eSignature REST API) would skip steps 2–3 entirely — one click sends.</div>
+      </div>
+      <div style="padding:12px;background:var(--paper-2);border:1.5px solid var(--ink);margin-bottom:18px;font-size:13px" id="ds-doc-source"></div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+        <div>
+          <label class="field-label">Recipient Name</label>
+          <input type="text" class="text-input" id="ds-recipient-name" placeholder="Vendor contact">
+        </div>
+        <div>
+          <label class="field-label">Recipient Email *</label>
+          <input type="email" class="text-input" id="ds-recipient-email" placeholder="vendor@example.com">
+        </div>
+      </div>
+
+      <div style="margin-bottom:12px">
+        <label class="field-label">Sender (you)</label>
+        <input type="text" class="text-input" id="ds-sender-name" placeholder="Your name">
+      </div>
+
+      <div style="margin-bottom:12px">
+        <label class="field-label">Email Subject</label>
+        <input type="text" class="text-input" id="ds-subject">
+      </div>
+
+      <div style="margin-bottom:20px">
+        <label class="field-label">Message to Signer</label>
+        <textarea class="text-input" id="ds-message" rows="6" style="font-family:inherit;resize:vertical"></textarea>
+      </div>
+
+      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+        <button class="btn" onclick="closeDocuSignModal()">Cancel</button>
+        <button class="btn btn-primary" style="background:#000;color:#FFCC00;border-color:#000" onclick="executeDocuSign()"><span class="docusign-icon">DS</span> Send via DocuSign →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// STATE & STORAGE
+// ═══════════════════════════════════════════════════
+const STORAGE_KEY = 'onboardiq_vendors';
+
+// ═══════════════════════════════════════════════════
+// USER IDENTITY (from Coolify/Authentik proxy)
+// ═══════════════════════════════════════════════════
+// In production, the proxy (Traefik + Authentik) injects user info
+// into meta tags before serving index.html. This function reads them.
+//
+// For local development (no proxy), falls back to a dev user.
+//
+// Expected meta tags:
+//   <meta name="onboardiq-user-email" content="email@liveu.tv">
+//   <meta name="onboardiq-user-name" content="Full Name">
+//   <meta name="onboardiq-user-groups" content="admin,procurement">
+
+function getMeta(name){
+  const el = document.querySelector(`meta[name="onboardiq-user-${name}"]`);
+  if(!el) return null;
+  const content = el.getAttribute('content') || '';
+  // Nginx injects literal "$variable" when header is missing — treat as null
+  if(content.startsWith('$') || content === '') return null;
+  return content;
+}
+
+function currentUser(){
+  const email = getMeta('email');
+  const name = getMeta('name');
+  const groups = getMeta('groups');
+
+  // No proxy headers found → local dev mode
+  if(!email){
+    return {
+      email: 'dev@local',
+      name: 'Local Developer',
+      groups: ['admin'],
+      role: 'admin',
+      isDev: true
+    };
+  }
+
+  const groupList = (groups || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  // Admin group names that grant full access (configure in Authentik)
+  const adminGroups = ['admin', 'onboardiq-admin', 'procurement', 'procurement-admin'];
+  const role = groupList.some(g => adminGroups.includes(g)) ? 'admin' : 'requester';
+
+  return {
+    email,
+    name: name || email,
+    groups: groupList,
+    role,
+    isDev: false
+  };
+}
+
+function canSee(vendor, user){
+  if(!user) return false;
+  if(user.role === 'admin') return true;
+  return vendor.ownerEmail === user.email;
+}
+
+function canEdit(vendor, user){
+  return canSee(vendor, user);
+}
+
+let state = {
+  step: 0,
+  view: 'home',
+  filter: 'all',
+  editingId: null,
+  modalContext: null,
+  data: blankData()
+};
+
+function blankData(){
+  return {
+    vendorName:'', contactName:'', contactEmail:'', requesterName:'', requesterEmail:'',
+    businessNeed:'', dataShared:'',
+    vendorStatus:'', serviceType:'', isAIService:null,
+    systemAccess:null, piiAccess:null, customerData:null, cloudHosted:null, techIntegration:null,
+    country:'', publicSector:null, onsiteWork:null,
+    spend:'', paymentTerms:'standard', renewal:null, insurance:null,
+    preUploads:{},
+  };
+}
+
+function loadVendors(){
+  return loadAllVendors().filter(v => canSee(v, currentUser()));
+}
+
+function loadAllVendors(){
+  try{
+    const list = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+    let migrated = false;
+    list.forEach(v => {
+      if(!v.supplierUploads) v.supplierUploads = {};
+      if(!v.docusignStatus) v.docusignStatus = {};
+      if(!v.signedDocs) v.signedDocs = {};
+      if(!v.legalMeta) v.legalMeta = {};
+      if(v.contractEndDate === undefined) v.contractEndDate = null;
+      // Backfill ownerEmail for legacy vendors → first known user
+      if(!v.ownerEmail){
+        const u = currentUser();
+        v.ownerEmail = u ? u.email : 'admin@liveu.tv';
+        migrated = true;
+      }
+      // Migration: strip deprecated tax docs (TAX, W9, ILTAX) from plan
+      if(v.plan && v.plan.docs){
+        const deprecated = ['TAX', 'W9', 'ILTAX'];
+        const before = v.plan.docs.length;
+        v.plan.docs = v.plan.docs.filter(d => !deprecated.includes(d.key));
+        if(v.plan.docs.length !== before){
+          deprecated.forEach(k => {
+            delete v.supplierUploads[k];
+            delete v.signedDocs[k];
+            delete v.docusignStatus[k];
+            v.docsCompleted = v.docsCompleted.filter(x => x !== k);
+          });
+          migrated = true;
+        }
+        v.plan.docs.forEach(d => {
+          if(d.group === 'Compliance'){ d.group = 'Security'; migrated = true; }
+        });
+        if(v.plan.approvers && v.plan.approvers.includes('Compliance')){
+          v.plan.approvers = v.plan.approvers.map(a => a==='Compliance' ? 'Security' : a);
+          v.plan.approvers = [...new Set(v.plan.approvers)];
+          migrated = true;
+        }
+      }
+      if(syncVendorStatus(v)){
+        migrated = true;
+      }
+    });
+    if(migrated){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+    return list;
+  }
+  catch(e){ return []; }
+}
+
+function saveVendors(visibleList){
+  // Non-admin users only see their own vendors. We need to preserve others.
+  const user = currentUser();
+  if(!user || user.role === 'admin'){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(visibleList));
+    return;
+  }
+  const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  const hidden = all.filter(v => !canSee(v, user));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([...visibleList, ...hidden]));
+}
+
+// ═══════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════
+function showView(view, param=null){
+  ['home','new','vendors','detail','filtered','pending-legal','pending-security','renewals'].forEach(v=>{
+    document.getElementById('view-'+v).classList.add('hidden');
+  });
+  // map sidebar filter views to view-filtered
+  if(['all','in_review','approved','high_risk'].includes(view)){
+    document.getElementById('view-filtered').classList.remove('hidden');
+    renderFiltered(view);
+  } else if(view === 'pending-legal'){
+    document.getElementById('view-pending-legal').classList.remove('hidden');
+    renderPendingLegal();
+  } else if(view === 'pending-security'){
+    document.getElementById('view-pending-security').classList.remove('hidden');
+    renderPendingSecurity();
+  } else if(view === 'renewals'){
+    document.getElementById('view-renewals').classList.remove('hidden');
+    renderRenewals();
+  } else {
+    document.getElementById('view-'+view).classList.remove('hidden');
+  }
+  ['home','new','vendors'].forEach(v=>{
+    const btn = document.getElementById('nav-'+v);
+    if(btn) btn.classList.toggle('active', v===view);
+  });
+  state.view = view;
+  if(view==='new'){
+    if(!state.editingId){ state.data = blankData(); state.step = 0; }
+    renderWizard();
+  }
+  if(view==='vendors') renderVendorList();
+  if(view==='detail' && param) renderVendorDetail(param);
+  if(view==='home') renderHomeStats();
+  updateBadge();
+  renderSidebar();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function updateBadge(){
+  document.getElementById('vendor-count-badge').textContent = loadVendors().length;
+}
+
+// ═══════════════════════════════════════════════════
+// WIZARD
+// ═══════════════════════════════════════════════════
+const steps = [
+  () => `
+    <div class="panel-content">
+      <div class="panel-header"><span class="panel-eyebrow">— Step 01</span><span class="panel-counter">01 / 06</span></div>
+      <h2 class="panel-title">Tell us <em>who</em>.</h2>
+      <p class="panel-help">Vendor details and your contact info. The vendor contact will be referenced in generated documents.</p>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label">Vendor name <span class="req">*</span></label>
+          <input type="text" class="text-input" placeholder="Acme Cloud Services Ltd." value="${esc(state.data.vendorName)}" oninput="state.data.vendorName=this.value; updateNav()">
+        </div>
+        <div class="field-group">
+          <label class="field-label">Status <span class="req">*</span></label>
+          <div class="opt-grid cols-2">
+            ${optBtn('vendorStatus','new','New','First time')}
+            ${optBtn('vendorStatus','existing','Existing','Already onboarded')}
+          </div>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label">Vendor contact name</label>
+          <input type="text" class="text-input" placeholder="John Smith" value="${esc(state.data.contactName)}" oninput="state.data.contactName=this.value">
+        </div>
+        <div class="field-group">
+          <label class="field-label">Vendor contact email</label>
+          <input type="email" class="text-input" placeholder="john@acme.com" value="${esc(state.data.contactEmail)}" oninput="state.data.contactEmail=this.value">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label">Your name (requester)</label>
+          <input type="text" class="text-input" placeholder="Niv Gal" value="${esc(state.data.requesterName)}" oninput="state.data.requesterName=this.value">
+        </div>
+        <div class="field-group">
+          <label class="field-label">Your email</label>
+          <input type="email" class="text-input" placeholder="niv.gal@liveu.tv" value="${esc(state.data.requesterEmail)}" oninput="state.data.requesterEmail=this.value">
+        </div>
+      </div>
+
+      <div style="margin-top:32px;padding-top:24px;border-top:2px solid var(--ink)">
+        <label class="field-label" style="margin-bottom:6px">Business context <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">(helps Legal &amp; Security scope the review)</span></label>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.5">Briefly explain what the vendor is for and what data they'll see. The clearer this is, the faster Legal and Security can move.</p>
+
+        <div class="field-group">
+          <label class="field-label" style="font-size:11px;color:var(--muted);text-transform:none;letter-spacing:0.02em">1. What is the business need for this provider's service?</label>
+          <textarea class="text-input" rows="3" placeholder="e.g. UK HR Legal &amp; Employment Law consultancy to replace Citation; covers tribunal support, contract templates, and compliance advisory." oninput="state.data.businessNeed=this.value">${esc(state.data.businessNeed)}</textarea>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" style="font-size:11px;color:var(--muted);text-transform:none;letter-spacing:0.02em">2. What types of data will be shared with, disclosed to, or stored by the provider?</label>
+          <textarea class="text-input" rows="3" placeholder="e.g. UK employees' names, contact details, employment contracts, payroll references, disciplinary records. No customer data, no production data." oninput="state.data.dataShared=this.value">${esc(state.data.dataShared)}</textarea>
+        </div>
+      </div>
+
+      <div style="margin-top:32px;padding-top:24px;border-top:2px solid var(--ink)">
+        <label class="field-label" style="margin-bottom:6px">Pre-uploaded documents <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.5">Already have docs from the vendor? Upload them now — they'll flow into the required documents list automatically and skip generation of our templates.</p>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">
+          ${preUploadSlot('NDA', 'NDA', 'Non-disclosure agreement')}
+          ${preUploadSlot('MSA', 'MSA', 'Master Service Agreement')}
+          ${preUploadSlot('ORDERFORM', 'Order Form', 'Pricing / order form')}
+          ${preUploadSlot('OTHER', 'Other documents', 'Multiple files allowed')}
+        </div>
+      </div>
+    </div>
+  `,
+  () => `
+    <div class="panel-content">
+      <div class="panel-header"><span class="panel-eyebrow">— Step 02</span><span class="panel-counter">02 / 06</span></div>
+      <h2 class="panel-title">What are they <em>providing</em>?</h2>
+      <p class="panel-help">Different service types trigger different compliance paths.</p>
+      <div class="field-group">
+        <label class="field-label">Service category <span class="req">*</span></label>
+        <div class="opt-grid cols-2">
+          ${optBtn('serviceType','saas','SaaS / Software','Cloud apps, subscriptions')}
+          ${optBtn('serviceType','consulting','Professional Services','Consulting, advisory')}
+          ${optBtn('serviceType','hardware','Hardware / Manufacturing','Physical goods')}
+          ${optBtn('serviceType','freelancer','Freelancer / Contractor','Individual contractor')}
+        </div>
+      </div>
+      <div class="toggle-row">
+        <div><div class="toggle-label">Is this an AI / ML service?</div><div class="toggle-sub">Triggers AI usage review</div></div>
+        ${toggle('isAIService')}
+      </div>
+    </div>
+  `,
+  () => `
+    <div class="panel-content">
+      <div class="panel-header"><span class="panel-eyebrow">— Step 03</span><span class="panel-counter">03 / 06</span></div>
+      <h2 class="panel-title">Risk & <em>data access</em>.</h2>
+      <p class="panel-help">These drive Security and Legal requirements.</p>
+      <div class="toggle-row"><div><div class="toggle-label">Access to internal systems?</div><div class="toggle-sub">Logins, VPN, admin consoles</div></div>${toggle('systemAccess')}</div>
+      <div class="toggle-row"><div><div class="toggle-label">Will they handle PII?</div><div class="toggle-sub">Employee or customer personal data</div></div>${toggle('piiAccess')}</div>
+      <div class="toggle-row"><div><div class="toggle-label">Customer/production data access?</div><div class="toggle-sub">Live customer data</div></div>${toggle('customerData')}</div>
+      <div class="toggle-row"><div><div class="toggle-label">Cloud-hosted/SaaS model?</div><div class="toggle-sub">Triggers SOC 2/ISO 27001 request</div></div>${toggle('cloudHosted')}</div>
+      <div class="toggle-row"><div><div class="toggle-label">Technical integration required?</div><div class="toggle-sub">APIs, SSO, data pipelines</div></div>${toggle('techIntegration')}</div>
+    </div>
+  `,
+  () => `
+    <div class="panel-content">
+      <div class="panel-header"><span class="panel-eyebrow">— Step 04</span><span class="panel-counter">04 / 06</span></div>
+      <h2 class="panel-title">Where are they <em>based</em>?</h2>
+      <p class="panel-help">Country determines tax forms, export controls, and sanctions screening.</p>
+      <div class="field-group">
+        <label class="field-label">Vendor country <span class="req">*</span></label>
+        <div class="opt-grid cols-3">
+          ${optBtn('country','US','United States','Standard onboarding')}
+          ${optBtn('country','IL','Israel','Standard onboarding')}
+          ${optBtn('country','EU','European Union','GDPR alignment')}
+          ${optBtn('country','UK','United Kingdom','Standard')}
+          ${optBtn('country','CN','China','Country risk review')}
+          ${optBtn('country','RU','Russia / Sanctioned','Compliance escalation')}
+          ${optBtn('country','OTHER','Other','Manual screening')}
+        </div>
+      </div>
+      <div class="toggle-row"><div><div class="toggle-label">Government-affiliated?</div><div class="toggle-sub">NDAA/TAA workflow</div></div>${toggle('publicSector')}</div>
+      <div class="toggle-row"><div><div class="toggle-label">Onsite work at our offices?</div><div class="toggle-sub">Safety + insurance reviews</div></div>${toggle('onsiteWork')}</div>
+    </div>
+  `,
+  () => `
+    <div class="panel-content">
+      <div class="panel-header"><span class="panel-eyebrow">— Step 05</span><span class="panel-counter">05 / 06</span></div>
+      <h2 class="panel-title">The <em>commercials</em>.</h2>
+      <p class="panel-help">Spend determines approval level. Non-standard terms loop Finance early.</p>
+      <div class="field-group">
+        <label class="field-label">Estimated annual spend (USD) <span class="req">*</span></label>
+        <div class="opt-grid cols-2">
+          ${optBtn('spend','<10k','Under $10K','Manager approval')}
+          ${optBtn('spend','10-50','$10K – $50K','Procurement approval')}
+          ${optBtn('spend','50-100','$50K – $100K','Director approval')}
+          ${optBtn('spend','>100','Over $100K','CFO / VP approval')}
+        </div>
+      </div>
+      <div class="toggle-row"><div><div class="toggle-label">Non-standard payment terms?</div><div class="toggle-sub">Other than Net 30/60</div></div>${toggle('paymentTerms','nonstandard','standard')}</div>
+      <div class="toggle-row"><div><div class="toggle-label">Is this a renewal?</div><div class="toggle-sub">Existing terms reviewed</div></div>${toggle('renewal')}</div>
+      <div class="toggle-row"><div><div class="toggle-label">Insurance certificate required?</div><div class="toggle-sub">Onsite/hardware/high-risk</div></div>${toggle('insurance')}</div>
+    </div>
+  `,
+  () => {
+    const d = state.data;
+    return `
+    <div class="panel-content">
+      <div class="panel-header"><span class="panel-eyebrow">— Step 06</span><span class="panel-counter">06 / 06</span></div>
+      <h2 class="panel-title">Review & <em>save</em>.</h2>
+      <p class="panel-help">Confirm, then save the vendor. You'll be taken to the vendor page to download documents and send emails.</p>
+      <div style="border:1.5px solid var(--ink)">
+        ${reviewRow('Vendor', esc(d.vendorName) || '—')}
+        ${reviewRow('Status', label('vendorStatus',d.vendorStatus))}
+        ${reviewRow('Contact', d.contactName ? `${esc(d.contactName)} (${esc(d.contactEmail)})` : '—')}
+        ${reviewRow('Requester', d.requesterName ? `${esc(d.requesterName)} (${esc(d.requesterEmail)})` : '—')}
+        ${reviewRow('Service', label('serviceType',d.serviceType))}
+        ${reviewRow('AI Service', boolLabel(d.isAIService))}
+        ${reviewRow('System Access', boolLabel(d.systemAccess))}
+        ${reviewRow('PII', boolLabel(d.piiAccess))}
+        ${reviewRow('Customer Data', boolLabel(d.customerData))}
+        ${reviewRow('Cloud', boolLabel(d.cloudHosted))}
+        ${reviewRow('Country', d.country || '—')}
+        ${reviewRow('Annual Spend', label('spend',d.spend))}
+        ${reviewRow('Insurance', boolLabel(d.insurance), true)}
+      </div>
+    </div>
+    `;
+  }
+];
+
+function optBtn(field, value, title, sub){
+  const sel = state.data[field] === value;
+  return `<button class="opt ${sel?'selected':''}" onclick="setVal('${field}','${value}')"><span class="opt-icon">${sel?'✓':''}</span><div><div>${title}</div><div style="font-size:11px;font-weight:400;opacity:0.65;margin-top:2px">${sub}</div></div></button>`;
+}
+function toggle(field, yesVal=true, noVal=false){
+  const v = state.data[field];
+  const yesAct = v === yesVal;
+  const noAct = v === noVal && v !== null;
+  const enc = x => typeof x === 'string' ? `&#39;${x.replace(/'/g,"\\'")}&#39;` : x;
+  return `<div class="toggle-group"><button class="toggle-btn ${yesAct?'active yes':''}" onclick="setVal('${field}',${enc(yesVal)})">Yes</button><button class="toggle-btn ${noAct?'active no':''}" onclick="setVal('${field}',${enc(noVal)})">No</button></div>`;
+}
+
+function preUploadSlot(key, label, hint){
+  const isOther = key === 'OTHER';
+  const data = state.data.preUploads[key];
+  const filled = isOther ? (data && data.length > 0) : !!data;
+
+  let body;
+  if(isOther){
+    const files = data || [];
+    body = `
+      <div style="font-weight:600;font-size:14px;margin-bottom:2px">${label}</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:10px">${hint}</div>
+      ${files.length ? files.map((f,i)=>`
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#D6E4FF;border:1px solid var(--ink);margin-bottom:4px;font-size:12px">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px" title="${esc(f.fileName)}">📎 ${esc(f.fileName)}</span>
+          <button onclick="removePreUpload('${key}',${i})" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--red);padding:0 4px" title="Remove">×</button>
+        </div>
+      `).join('') : ''}
+      <label style="display:inline-block;cursor:pointer;padding:6px 12px;border:1.5px dashed var(--ink);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;font-weight:600;margin-top:4px">
+        + Add file
+        <input type="file" class="upload-input" onchange="addPreUpload('${key}', this)" accept=".pdf,.doc,.docx">
+      </label>
+    `;
+  } else {
+    body = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div>
+          <div style="font-weight:600;font-size:14px;margin-bottom:2px">${label}</div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:8px">${hint}</div>
+        </div>
+        ${filled ? `<span style="font-family:'JetBrains Mono',monospace;font-size:9px;background:#D4EDDA;color:var(--green);padding:3px 8px;border:1px solid var(--ink);font-weight:700">✓ UPLOADED</span>` : ''}
+      </div>
+      ${filled ? `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#D6E4FF;border:1px solid var(--ink);margin-top:6px;font-size:12px">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px" title="${esc(data.fileName)}">📎 ${esc(data.fileName)}</span>
+          <button onclick="removePreUpload('${key}')" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--red);padding:0 4px" title="Remove">×</button>
+        </div>
+      ` : `
+        <label style="display:inline-block;cursor:pointer;padding:6px 12px;border:1.5px dashed var(--ink);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;font-weight:600">
+          + Upload file
+          <input type="file" class="upload-input" onchange="addPreUpload('${key}', this)" accept=".pdf,.doc,.docx">
+        </label>
+      `}
+    `;
+  }
+
+  return `<div style="border:1.5px solid var(--ink);padding:14px;background:${filled?'var(--paper-2)':'var(--paper)'}">${body}</div>`;
+}
+
+function addPreUpload(key, inputEl){
+  const file = inputEl.files[0];
+  if(!file) return;
+  if(file.size > 4 * 1024 * 1024){
+    alert('File too large. Maximum 4MB (browser localStorage limit).');
+    inputEl.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = e => {
+    const upload = {
+      fileName: file.name,
+      dataUrl: e.target.result,
+      mimeType: file.type || 'application/octet-stream',
+      size: file.size,
+      uploadedAt: new Date().toISOString()
+    };
+    if(key === 'OTHER'){
+      if(!state.data.preUploads.OTHER) state.data.preUploads.OTHER = [];
+      state.data.preUploads.OTHER.push(upload);
+    } else {
+      state.data.preUploads[key] = upload;
+    }
+    renderWizard();
+  };
+  reader.readAsDataURL(file);
+  inputEl.value = '';
+}
+
+function removePreUpload(key, idx=null){
+  if(key === 'OTHER' && idx !== null){
+    state.data.preUploads.OTHER.splice(idx, 1);
+    if(state.data.preUploads.OTHER.length === 0) delete state.data.preUploads.OTHER;
+  } else {
+    delete state.data.preUploads[key];
+  }
+  renderWizard();
+}
+function reviewRow(l, v, last=false){
+  return `<div style="display:flex;justify-content:space-between;padding:10px 14px;${last?'':'border-bottom:1px dashed var(--ink)'}"><span style="font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)">${l}</span><span style="font-weight:600;font-size:14px">${v||'—'}</span></div>`;
+}
+function label(field, val){
+  const m = {
+    vendorStatus:{new:'New vendor',existing:'Existing vendor'},
+    serviceType:{saas:'SaaS / Software',consulting:'Professional Services',hardware:'Hardware',freelancer:'Freelancer'},
+    spend:{'<10k':'< $10K','10-50':'$10K–50K','50-100':'$50K–100K','>100':'> $100K'}
+  };
+  return m[field]?.[val] || val || '—';
+}
+function boolLabel(v){ if(v===true) return 'Yes'; if(v===false) return 'No'; return '—'; }
+function esc(s){ return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function setVal(field, value){
+  state.data[field] = value;
+  renderWizard();
+  updateNav();
+}
+function canAdvance(){
+  const d = state.data;
+  switch(state.step){
+    case 0: return d.vendorName.trim().length>0 && d.vendorStatus;
+    case 1: return d.serviceType && d.isAIService !== null;
+    case 2: return d.systemAccess!==null && d.piiAccess!==null && d.customerData!==null && d.cloudHosted!==null && d.techIntegration!==null;
+    case 3: return d.country && d.publicSector!==null && d.onsiteWork!==null;
+    case 4: return d.spend && d.renewal!==null && d.insurance!==null;
+    case 5: return true;
+    default: return false;
+  }
+}
+function next(){
+  if(state.step < 5){ state.step++; renderWizard(); }
+  else { saveVendorAndGoToDetail(); }
+}
+function prev(){ if(state.step>0){ state.step--; renderWizard(); } }
+function updateNav(){
+  const btn = document.getElementById('btn-next');
+  if(btn) btn.disabled = !canAdvance();
+}
+function renderWizard(){
+  document.getElementById('panel').innerHTML = steps[state.step]() + `
+    <div class="panel-nav">
+      <button class="btn" onclick="prev()" ${state.step===0?'disabled':''}>← Back</button>
+      <button class="btn btn-primary" id="btn-next" onclick="next()" ${canAdvance()?'':'disabled'}>
+        ${state.step===5?'Save vendor ↗':'Continue →'}
+      </button>
+    </div>
+  `;
+  document.querySelectorAll('#stepper .step-item').forEach((el,i)=>{
+    el.classList.toggle('active', i===state.step);
+    el.classList.toggle('done', i<state.step);
+  });
+  document.getElementById('step-indicator').textContent = `Step ${String(state.step+1).padStart(2,'0')} of 06`;
+  document.getElementById('progress-fill').style.width = ((state.step+1)/6*100)+'%';
+}
+
+// ═══════════════════════════════════════════════════
+// RULES ENGINE
+// ═══════════════════════════════════════════════════
+function generatePlan(data){
+  const d = data;
+  const docs = [];
+  const flow = [];
+  const approvers = new Set();
+  approvers.add('Procurement');
+
+  if(d.vendorStatus === 'new'){
+    docs.push({key:'NVF', name:'New Vendor Form', desc:'Bank details, tax classification', group:'Finance', generatable:true});
+    flow.push({title:'Open vendor record', who:'Procurement + Finance', sla:'1 day'});
+    approvers.add('Finance');
+  } else {
+    flow.push({title:'Verify existing vendor record', who:'Procurement', sla:'2 hours'});
+  }
+
+  // service type
+  if(d.serviceType === 'saas'){
+    docs.push({key:'NDA', name:'NDA', desc:'Non-disclosure agreement', group:'Legal', generatable:true});
+    docs.push({key:'MSA', name:'Master Service Agreement', desc:'MSA + Order Form template', group:'Legal', generatable:true});
+    approvers.add('Legal');
+  } else if(d.serviceType === 'consulting'){
+    docs.push({key:'NDA', name:'NDA', desc:'Non-disclosure agreement', group:'Legal', generatable:true});
+    docs.push({key:'SA', name:'Service Agreement', desc:'Service agreement (LiveU or supplier template)', group:'Legal', generatable:true});
+    docs.push({key:'SOW', name:'Statement of Work', desc:'Scope, deliverables, milestones', group:'Legal', generatable:true});
+    docs.push({key:'QUOTE', name:'Quote / Proposal', desc:'Itemized pricing (vendor to provide)', group:'Finance', generatable:false});
+    docs.push({key:'COC', name:'Certificate of Compliance', desc:'Vendor attestation of regulatory & policy compliance', group:'Security', generatable:true});
+    docs.push({key:'AUP', name:'Acceptable Use Policy', desc:'Acknowledgment of acceptable use of company resources', group:'Legal', generatable:true});
+    approvers.add('Legal');
+    approvers.add('Security');
+  } else if(d.serviceType === 'hardware'){
+    docs.push({key:'NDA', name:'NDA', desc:'Non-disclosure agreement', group:'Legal', generatable:true});
+    docs.push({key:'COO', name:'Certificate of Origin', desc:'Country of manufacture', group:'Security', generatable:false});
+    docs.push({key:'QC', name:'Quality & Compliance Check', desc:'Specs, certifications', group:'Operations', generatable:false});
+    approvers.add('Operations');
+    approvers.add('Legal');
+  } else if(d.serviceType === 'freelancer'){
+    docs.push({key:'ICA', name:'Independent Contractor Agreement', desc:'IP assignment, terms', group:'Legal', generatable:true});
+    docs.push({key:'COC', name:'Certificate of Compliance', desc:'Personal attestation of regulatory & policy compliance', group:'Security', generatable:true});
+    docs.push({key:'AUP', name:'Acceptable Use Policy', desc:'Personal acknowledgment of acceptable use of company resources', group:'Legal', generatable:true});
+    approvers.add('HR');
+    approvers.add('Legal');
+    approvers.add('Security');
+  }
+
+  if(d.isAIService){
+    docs.push({key:'AIR', name:'AI Usage Review', desc:'Data inputs, training, output rights', group:'Security', generatable:true});
+    docs.push({key:'DUA', name:'Data Usage Addendum', desc:'How vendor uses our data', group:'Legal', generatable:true});
+    approvers.add('Security');
+  }
+  if(d.systemAccess){
+    docs.push({key:'SQ', name:'Security Questionnaire', desc:'Vendor security posture', group:'Security', generatable:true});
+    docs.push({key:'UAA', name:'User Access Approval', desc:'Specific systems & permissions', group:'Security', generatable:true});
+    flow.push({title:'IT provisioning + SSO setup', who:'IT/Security', sla:'3 days'});
+    approvers.add('Security');
+    approvers.add('IT');
+  }
+  if(d.piiAccess){
+    docs.push({key:'DPA', name:'Data Processing Agreement', desc:'GDPR/privacy compliance', group:'Legal', generatable:true});
+    docs.push({key:'PIA', name:'Privacy Impact Assessment', desc:'PII flow mapping', group:'Legal', generatable:true});
+    approvers.add('Privacy');
+  }
+  if(d.customerData){
+    docs.push({key:'RA', name:'Risk Assessment', desc:'Production data exposure', group:'Security', generatable:true});
+    flow.push({title:'Business owner risk sign-off', who:'Business Owner', sla:'2 days'});
+  }
+  if(d.cloudHosted){
+    docs.push({key:'SOC2', name:'SOC 2 / ISO 27001', desc:'Vendor security audit (vendor to provide)', group:'Security', generatable:false});
+  }
+  if(d.techIntegration){
+    docs.push({key:'TAR', name:'Technical Architecture Review', desc:'Integration design, SLAs', group:'Security', generatable:true});
+    flow.push({title:'IT architecture review', who:'IT + Security', sla:'5 days'});
+  }
+  if(d.country === 'CN'){
+    docs.push({key:'CRR', name:'Country Risk Review', desc:'Sanctions + compliance', group:'Security', generatable:true});
+    flow.push({title:'Country-risk screening', who:'Security', sla:'4 days'});
+  } else if(d.country === 'RU'){
+    docs.push({key:'SANC', name:'Sanctions Escalation', desc:'OFAC/EU sanctions screening', group:'Security', generatable:true});
+    flow.push({title:'Legal + Security escalation', who:'Legal + Security', sla:'Hold'});
+    approvers.add('Security');
+  }
+  if(d.publicSector){
+    docs.push({key:'NDAA', name:'NDAA/TAA Attestation', desc:'Federal procurement standards', group:'Security', generatable:true});
+    approvers.add('Security');
+  }
+  if(d.onsiteWork){
+    docs.push({key:'INS', name:'Insurance Certificate', desc:'Public liability + workers comp', group:'Procurement', generatable:false});
+    docs.push({key:'SSA', name:'Site Safety Attestation', desc:'Onsite safety protocols', group:'Operations', generatable:true});
+    flow.push({title:'Physical access provisioning', who:'Operations + Security', sla:'2 days'});
+  }
+  if(d.insurance && !d.onsiteWork){
+    docs.push({key:'INS', name:'Insurance Certificate', desc:'Coverage proof', group:'Procurement', generatable:false});
+  }
+
+  let approvalTitle = '';
+  if(d.spend === '<10k') approvalTitle = 'Manager-level approval';
+  else if(d.spend === '10-50'){ approvalTitle = 'Procurement approval'; approvers.add('Procurement'); }
+  else if(d.spend === '50-100'){ approvalTitle = 'Director approval'; approvers.add('Director'); approvers.add('Finance'); }
+  else if(d.spend === '>100'){ approvalTitle = 'CFO / VP approval'; approvers.add('CFO'); approvers.add('VP'); }
+  flow.push({title:approvalTitle, who:'Approval chain', sla:'2–5 days'});
+
+  if(d.paymentTerms === 'nonstandard'){
+    docs.push({key:'PT', name:'Payment Terms Approval', desc:'Justification memo', group:'Finance', generatable:true});
+  }
+  if(d.renewal){
+    flow.push({title:'Pull historical performance data', who:'Procurement', sla:'1 day'});
+    docs.push({key:'VPR', name:'Vendor Performance Review', desc:'Past SLA, issues, value', group:'Procurement', generatable:true});
+  }
+
+  flow.push({title:'Contract signing', who:'Legal + Procurement', sla:'3 days'});
+  flow.push({title:'PO issued + vendor activated', who:'Procurement', sla:'1 day'});
+
+  let riskScore = 0;
+  if(d.piiAccess) riskScore += 2;
+  if(d.systemAccess) riskScore += 2;
+  if(d.customerData) riskScore += 2;
+  if(d.country === 'CN') riskScore += 2;
+  if(d.country === 'RU') riskScore += 5;
+  if(d.spend === '>100') riskScore += 1;
+  if(d.isAIService) riskScore += 1;
+  if(d.publicSector) riskScore += 1;
+  let risk = riskScore >= 7 ? 'High' : riskScore >= 3 ? 'Medium' : 'Low';
+
+  let days = 5;
+  if(d.vendorStatus === 'new') days += 3;
+  if(d.systemAccess) days += 3;
+  if(d.piiAccess) days += 2;
+  if(d.country === 'CN' || d.country === 'RU') days += 5;
+  if(d.spend === '>100') days += 3;
+  if(d.cloudHosted) days += 2;
+
+  return { docs, flow, risk, riskScore, timeline:`~${days} days`, approvers:[...approvers] };
+}
+
+// ═══════════════════════════════════════════════════
+// SAVE VENDOR
+// ═══════════════════════════════════════════════════
+function saveVendorAndGoToDetail(){
+  const plan = generatePlan(state.data);
+  const vendors = loadVendors();
+  const now = new Date().toISOString();
+
+  // Build supplierUploads from preUploads + inject docs into plan if needed
+  const supplierUploads = {};
+  const extraDocs = [];
+  const pre = state.data.preUploads || {};
+  const historyEvents = [];
+
+  // NDA — already in plan if SaaS/consulting/hardware/freelancer; if missing, add
+  if(pre.NDA){
+    supplierUploads['NDA'] = pre.NDA;
+    if(!plan.docs.find(d=>d.key==='NDA')){
+      extraDocs.push({key:'NDA', name:'NDA', desc:'Non-disclosure agreement (supplier-provided)', group:'Legal', generatable:true});
+    }
+    historyEvents.push(`Pre-uploaded NDA: ${pre.NDA.fileName}`);
+  }
+
+  // MSA — already in plan for SaaS; if missing, add
+  if(pre.MSA){
+    supplierUploads['MSA'] = pre.MSA;
+    if(!plan.docs.find(d=>d.key==='MSA')){
+      extraDocs.push({key:'MSA', name:'Master Service Agreement', desc:'MSA (supplier-provided)', group:'Legal', generatable:true});
+    }
+    historyEvents.push(`Pre-uploaded MSA: ${pre.MSA.fileName}`);
+  }
+
+  // ORDERFORM — new key, always add
+  if(pre.ORDERFORM){
+    supplierUploads['ORDERFORM'] = pre.ORDERFORM;
+    extraDocs.push({key:'ORDERFORM', name:'Order Form', desc:'Pricing / order form (supplier-provided)', group:'Finance', generatable:false});
+    historyEvents.push(`Pre-uploaded Order Form: ${pre.ORDERFORM.fileName}`);
+  }
+
+  // OTHER — multiple files, each becomes its own doc
+  if(pre.OTHER && pre.OTHER.length){
+    pre.OTHER.forEach((file, i) => {
+      const key = `OTHER_${i+1}`;
+      supplierUploads[key] = file;
+      extraDocs.push({
+        key,
+        name: `Additional: ${file.fileName.replace(/\.(pdf|docx?|DOCX?|PDF)$/,'')}`,
+        desc: 'Supplier-provided additional document',
+        group: 'Procurement',
+        generatable: false
+      });
+      historyEvents.push(`Pre-uploaded additional doc: ${file.fileName}`);
+    });
+  }
+
+  // Add extras to plan
+  plan.docs.push(...extraDocs);
+
+  // Clean preUploads from data before storing (they're now in supplierUploads)
+  const dataClean = {...state.data};
+  delete dataClean.preUploads;
+
+  let vendor;
+  if(state.editingId){
+    vendor = vendors.find(v => v.id === state.editingId);
+    vendor.data = dataClean;
+    vendor.plan = plan;
+    Object.assign(vendor.supplierUploads, supplierUploads);
+    vendor.updatedAt = now;
+    vendor.history.push({time:now, text:'Vendor data updated'});
+    historyEvents.forEach(t => vendor.history.push({time:now, text:t}));
+  } else {
+    vendor = {
+      id: 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2,7),
+      ownerEmail: currentUser()?.email || null,
+      data: dataClean,
+      plan,
+      status: 'in_review',
+      createdAt: now,
+      updatedAt: now,
+      docsCompleted: [],
+      supplierUploads,
+      signedDocs: {},
+      docusignStatus: {},
+      legalMeta: {},
+      contractEndDate: null,
+      emailsSent: [],
+      history: [{time:now, text:'Vendor request created'}, ...historyEvents.map(t => ({time:now, text:t}))]
+    };
+    vendors.unshift(vendor);
+  }
+
+  try {
+    saveVendors(vendors);
+  } catch(err){
+    alert('Storage full. Try removing old vendors or use smaller files.\n\nlocalStorage limit is ~5MB total.');
+    return;
+  }
+
+  state.editingId = null;
+  state.data = blankData();
+  state.step = 0;
+  showView('detail', vendor.id);
+}
+
+// ═══════════════════════════════════════════════════
+// VENDOR LIST
+// ═══════════════════════════════════════════════════
+function renderVendorList(){
+  const vendors = loadVendors();
+  renderVendorsStats(vendors);
+  renderSidebar();
+  const list = document.getElementById('vendor-list');
+
+  if(vendors.length === 0){
+    list.innerHTML = `
+      <div class="empty-state">
+        <h3>No vendors yet.</h3>
+        <p>When you submit a vendor request, it'll appear here with full document tracking, email logs, and approval status.</p>
+        <button class="btn btn-primary" onclick="showView('new')">Create your first request →</button>
+      </div>`;
+    return;
+  }
+
+  let filtered = vendors;
+  if(state.filter === 'high_risk') filtered = vendors.filter(v => v.plan.risk === 'High');
+  else if(state.filter !== 'all') filtered = vendors.filter(v => v.status === state.filter);
+
+  if(filtered.length === 0){
+    list.innerHTML = `<div class="empty-state"><h3>No matches.</h3><p>No vendors match this filter.</p></div>`;
+    return;
+  }
+
+  list.innerHTML = `
+    <div class="vendor-table">
+      <div class="vendor-row head">
+        <div>Vendor</div><div>Service</div><div>Risk</div><div>Status</div><div>Created</div><div></div>
+      </div>
+      ${filtered.map(v=>`
+        <div class="vendor-row" onclick="showView('detail','${v.id}')">
+          <div>
+            <div class="vendor-name">${esc(v.data.vendorName)}</div>
+            <div class="vendor-meta">${esc(v.data.country)} · ${v.plan.docs.length} docs · ${labelStr('spend',v.data.spend)}</div>
+          </div>
+          <div><span class="pill blue">${labelStr('serviceType',v.data.serviceType)}</span></div>
+          <div><span class="pill ${v.plan.risk==='High'?'red':v.plan.risk==='Medium'?'amber':'green'}">${v.plan.risk}</span></div>
+          <div><span class="pill ${statusColor(v.status)}">${statusLabel(v.status)}</span></div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)">${dateShort(v.createdAt)}</div>
+          <div><span style="font-size:18px">›</span></div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function setFilter(f){
+  state.filter = f;
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.toggle('active', c.dataset.filter===f));
+  renderVendorList();
+}
+
+function renderVendorsStats(vendors){
+  const pending = vendors.filter(v=>v.status==='pending').length;
+  const inReview = vendors.filter(v=>v.status==='in_review').length;
+  const high = vendors.filter(v=>v.plan.risk==='High').length;
+  document.getElementById('vendors-stats').innerHTML = `
+    <div><div class="num">${vendors.length}</div><div class="lbl">Total vendors</div></div>
+    <div><div class="num"><em>${pending}</em></div><div class="lbl">Pending</div></div>
+    <div><div class="num">${inReview}</div><div class="lbl">In review</div></div>
+    <div><div class="num">${high}</div><div class="lbl">High risk</div></div>
+  `;
+}
+
+function renderHomeStats(){
+  const vendors = loadVendors();
+  document.getElementById('home-stats').innerHTML = `
+    <div><div class="num"><em>${vendors.length}</em></div><div class="lbl">Vendors managed</div></div>
+    <div><div class="num">${vendors.reduce((a,v)=>a+v.plan.docs.length,0)}</div><div class="lbl">Documents tracked</div></div>
+    <div><div class="num">${vendors.reduce((a,v)=>a+v.emailsSent.length,0)}</div><div class="lbl">Emails sent</div></div>
+    <div><div class="num">${vendors.filter(v=>v.plan.risk==='High').length}</div><div class="lbl">High-risk vendors</div></div>
+  `;
+}
+
+function statusLabel(s){ return {pending:'Pending', in_review:'In Review', approved:'Approved', rejected:'Rejected'}[s] || s; }
+function statusColor(s){ return {pending:'amber', in_review:'blue', approved:'green', rejected:'red'}[s] || ''; }
+function labelStr(field,val){ return label(field,val).replace(/<.+?>/g,''); }
+function dateShort(iso){ const d = new Date(iso); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'}); }
+function dateLong(iso){ const d = new Date(iso); return d.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }
+
+// ═══════════════════════════════════════════════════
+// SIDEBAR
+// ═══════════════════════════════════════════════════
+function getPendingLegalItems(){
+  const vendors = loadVendors();
+  const items = [];
+  vendors.forEach(v => {
+    if(!v.plan || !v.plan.docs) return;
+    v.plan.docs.forEach(doc => {
+      if(doc.group !== 'Legal') return;
+      if(v.docsCompleted.includes(doc.key)) return;
+      if(v.signedDocs[doc.key]) return;
+      const meta = v.legalMeta[doc.key] || {};
+      items.push({
+        vendorId: v.id,
+        vendorName: v.data.vendorName,
+        risk: v.plan.risk,
+        country: v.data.country,
+        docKey: doc.key,
+        docName: doc.name,
+        docDesc: doc.desc,
+        priority: meta.priority || 'normal',
+        deadline: meta.deadline || null,
+        hasUpload: !!v.supplierUploads[doc.key],
+        dsStatus: v.docusignStatus[doc.key] || null,
+        createdAt: v.createdAt
+      });
+    });
+  });
+  return items;
+}
+
+function renderSidebar(){
+  const vendors = loadVendors();
+  const pendingLegalVendors = getVendorsWithPendingLegal();
+  const pendingSecurityVendors = getVendorsWithPendingSecurity();
+  const renewalVendors = getVendorsWithEndDate();
+  const renewalsUrgent = renewalVendors.filter(v => {
+    const b = renewalBucket(v.contractEndDate);
+    return b === 'expired' || b === 'urgent';
+  }).length;
+  const counts = {
+    pending_legal: pendingLegalVendors.length,
+    pending_security: pendingSecurityVendors.length,
+    renewals_urgent: renewalsUrgent,
+    renewals_total: renewalVendors.length,
+    all: vendors.length,
+    in_review: vendors.filter(v=>v.status==='in_review').length,
+    approved: vendors.filter(v=>v.status==='approved').length,
+    high_risk: vendors.filter(v=>v.plan.risk==='High').length,
+  };
+  const current = state.view;
+  const isActive = (key) => current === key ? 'active' : '';
+
+  document.getElementById('sidebar').innerHTML = `
+    <div class="sidebar-inner">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Navigation</div>
+      <div class="sidebar-item ${isActive('home')}" onclick="showView('home')">
+        <span class="si-icon">⌂</span><span class="si-label">Home</span>
+      </div>
+      <div class="sidebar-item ${isActive('new')}" onclick="showView('new')">
+        <span class="si-icon">+</span><span class="si-label">New Request</span>
+      </div>
+    </div>
+
+    <div class="sidebar-divider"></div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Queues</div>
+      <div class="sidebar-item ${isActive('pending-legal')} ${counts.pending_legal>0?'urgent':''}" onclick="showView('pending-legal')">
+        <span class="si-icon">⚖</span><span class="si-label">Pending Legal</span><span class="si-count">${counts.pending_legal}</span>
+      </div>
+      <div class="sidebar-item ${isActive('pending-security')} ${counts.pending_security>0?'urgent':''}" onclick="showView('pending-security')">
+        <span class="si-icon">⛨</span><span class="si-label">Pending Security</span><span class="si-count">${counts.pending_security}</span>
+      </div>
+      <div class="sidebar-item ${isActive('renewals')} ${counts.renewals_urgent>0?'urgent':''}" onclick="showView('renewals')">
+        <span class="si-icon">↻</span><span class="si-label">Renewals</span><span class="si-count">${counts.renewals_urgent>0?counts.renewals_urgent:counts.renewals_total}</span>
+      </div>
+      <div class="sidebar-item ${isActive('all')}" onclick="showView('all')">
+        <span class="si-icon">▤</span><span class="si-label">All Contracts</span><span class="si-count">${counts.all}</span>
+      </div>
+      <div class="sidebar-item ${isActive('in_review')}" onclick="showView('in_review')">
+        <span class="si-icon">⌛</span><span class="si-label">In Review</span><span class="si-count">${counts.in_review}</span>
+      </div>
+      <div class="sidebar-item ${isActive('approved')}" onclick="showView('approved')">
+        <span class="si-icon">✓</span><span class="si-label">Approved</span><span class="si-count">${counts.approved}</span>
+      </div>
+      <div class="sidebar-item ${isActive('high_risk')}" onclick="showView('high_risk')">
+        <span class="si-icon">!</span><span class="si-label">High Risk</span><span class="si-count">${counts.high_risk}</span>
+      </div>
+    </div>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════
+// FILTERED VIEW (All / In Review / Approved / High Risk)
+// ═══════════════════════════════════════════════════
+function renderFiltered(filter){
+  const vendors = loadVendors();
+  let filtered, title, eyebrow;
+  if(filter === 'all'){ filtered = vendors; title = 'All <em>Contracts</em>'; eyebrow = 'All vendors regardless of status'; }
+  else if(filter === 'in_review'){ filtered = vendors.filter(v=>v.status==='in_review'); title = 'In <em>Review</em>'; eyebrow = 'Vendors currently being processed'; }
+  else if(filter === 'approved'){ filtered = vendors.filter(v=>v.status==='approved'); title = '<em>Approved</em> Vendors'; eyebrow = 'Active, signed-off vendors'; }
+  else if(filter === 'high_risk'){ filtered = vendors.filter(v=>v.plan.risk==='High'); title = 'High <em>Risk</em>'; eyebrow = 'Vendors requiring elevated scrutiny'; }
+
+  const html = `
+    <div class="section-head">
+      <div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:0.15em;text-transform:uppercase;margin-bottom:8px">${eyebrow}</div>
+        <h2 class="display">${title}</h2>
+      </div>
+      <div style="display:flex;gap:12px">
+        <button class="btn" onclick="exportAllVendors()">Export CSV ↗</button>
+        <button class="btn btn-primary" onclick="showView('new')">+ New Request</button>
+      </div>
+    </div>
+
+    ${filtered.length === 0 ? `
+      <div class="empty-state">
+        <h3>Nothing here.</h3>
+        <p>No vendors match this view yet.</p>
+      </div>
+    ` : `
+      <div class="vendor-table">
+        <div class="vendor-row head">
+          <div>Vendor</div><div>Service</div><div>Risk</div><div>Status</div><div>Created</div><div></div>
+        </div>
+        ${filtered.map(v=>{
+          const isAdmin = currentUser()?.role === 'admin';
+          return `
+          <div class="vendor-row" onclick="showView('detail','${v.id}')">
+            <div>
+              <div class="vendor-name">${esc(v.data.vendorName)}</div>
+              <div class="vendor-meta">${esc(v.data.country)} · ${v.plan.docs.length} docs · ${labelStr('spend',v.data.spend)}${isAdmin && v.ownerEmail ? ` · <b>by ${esc(v.ownerEmail)}</b>` : ''}</div>
+            </div>
+            <div><span class="pill blue">${labelStr('serviceType',v.data.serviceType)}</span></div>
+            <div><span class="pill ${v.plan.risk==='High'?'red':v.plan.risk==='Medium'?'amber':'green'}">${v.plan.risk}</span></div>
+            <div><span class="pill ${statusColor(v.status)}">${statusLabel(v.status)}</span></div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)">${dateShort(v.createdAt)}</div>
+            <div><span style="font-size:18px">›</span></div>
+          </div>
+        `}).join('')}
+      </div>
+    `}
+  `;
+  document.getElementById('filtered-content').innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════
+// PENDING QUEUES (Legal / Security)
+// ═══════════════════════════════════════════════════
+function getVendorsWithPending(groupName, metaKey){
+  const vendors = loadVendors();
+  const result = [];
+  vendors.forEach(v => {
+    if(!v.plan || !v.plan.docs) return;
+    const open = v.plan.docs.filter(doc =>
+      doc.group === groupName &&
+      !v.docsCompleted.includes(doc.key) &&
+      !v.signedDocs[doc.key]
+    );
+    if(open.length === 0) return;
+    const meta = v.legalMeta[metaKey] || {};
+    result.push({
+      vendorId: v.id,
+      vendorName: v.data.vendorName,
+      risk: v.plan.risk,
+      country: v.data.country,
+      serviceType: v.data.serviceType,
+      openCount: open.length,
+      openDocs: open,
+      priority: meta.priority || 'normal',
+      deadline: meta.deadline || null,
+      createdAt: v.createdAt
+    });
+  });
+  return result;
+}
+
+function getVendorsWithPendingLegal(){ return getVendorsWithPending('Legal', '_legalSummary'); }
+function getVendorsWithPendingSecurity(){ return getVendorsWithPending('Security', '_securitySummary'); }
+
+function renderPendingLegal(){ renderPendingQueue('Legal', '_legalSummary', 'pending-legal-content'); }
+function renderPendingSecurity(){ renderPendingQueue('Security', '_securitySummary', 'pending-security-content'); }
+
+function renderPendingQueue(groupName, metaKey, containerId){
+  const vendors = getVendorsWithPending(groupName, metaKey);
+  const filterKey = `_filter_${groupName}`;
+  const activeFilter = state[filterKey] || 'all';
+
+  // apply priority filter
+  let filtered = vendors;
+  if(activeFilter !== 'all'){
+    filtered = vendors.filter(v => v.priority === activeFilter);
+  }
+
+  // sort: priority then deadline then createdAt
+  const priorityOrder = {urgent:0, high:1, normal:2, low:3};
+  filtered.sort((a,b) => {
+    const pa = priorityOrder[a.priority] ?? 2;
+    const pb = priorityOrder[b.priority] ?? 2;
+    if(pa !== pb) return pa - pb;
+    if(a.deadline && b.deadline) return a.deadline.localeCompare(b.deadline);
+    if(a.deadline) return -1;
+    if(b.deadline) return 1;
+    return a.createdAt.localeCompare(b.createdAt);
+  });
+
+  const today = new Date().toISOString().slice(0,10);
+
+  // priority counts for chips
+  const counts = {
+    all: vendors.length,
+    urgent: vendors.filter(v=>v.priority==='urgent').length,
+    high: vendors.filter(v=>v.priority==='high').length,
+    normal: vendors.filter(v=>v.priority==='normal').length,
+    low: vendors.filter(v=>v.priority==='low').length,
+  };
+
+  const titleEm = groupName === 'Legal' ? 'Legal' : 'Security';
+  const html = `
+    <div class="section-head">
+      <div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:0.15em;text-transform:uppercase;margin-bottom:8px">${groupName} queue · vendors with open ${groupName.toLowerCase()} items</div>
+        <h2 class="display">Pending <em>${titleEm}</em></h2>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:0.1em">${filtered.length}/${vendors.length} VENDORS</div>
+        <button class="btn btn-primary" onclick="showView('new')">+ New Request</button>
+      </div>
+    </div>
+
+    <div class="filters" style="margin-bottom:24px">
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-right:8px">Filter by priority:</span>
+      <button class="filter-chip ${activeFilter==='all'?'active':''}" onclick="setPriorityFilter('${groupName}','all')">All <span style="opacity:0.6">(${counts.all})</span></button>
+      <button class="filter-chip ${activeFilter==='urgent'?'active':''}" onclick="setPriorityFilter('${groupName}','urgent')" style="${activeFilter==='urgent'?'background:var(--red);color:var(--paper);border-color:var(--red)':'color:var(--red)'}">🔥 Urgent <span style="opacity:0.6">(${counts.urgent})</span></button>
+      <button class="filter-chip ${activeFilter==='high'?'active':''}" onclick="setPriorityFilter('${groupName}','high')" style="${activeFilter==='high'?'background:var(--amber);color:var(--paper);border-color:var(--amber)':'color:var(--amber)'}">⚠ High <span style="opacity:0.6">(${counts.high})</span></button>
+      <button class="filter-chip ${activeFilter==='normal'?'active':''}" onclick="setPriorityFilter('${groupName}','normal')">● Normal <span style="opacity:0.6">(${counts.normal})</span></button>
+      <button class="filter-chip ${activeFilter==='low'?'active':''}" onclick="setPriorityFilter('${groupName}','low')">○ Low <span style="opacity:0.6">(${counts.low})</span></button>
+    </div>
+
+    ${filtered.length === 0 ? `
+      <div class="empty-state">
+        <h3>${vendors.length === 0 ? 'All clear.' : 'No matches.'}</h3>
+        <p>${vendors.length === 0 ? `No vendors have outstanding ${groupName.toLowerCase()} documents. Nice work.` : 'No vendors match this priority filter.'}</p>
+      </div>
+    ` : `
+      <div style="border:2px solid var(--ink);background:var(--paper);box-shadow:var(--shadow);overflow:hidden">
+        <div style="display:grid;grid-template-columns:2.5fr 1fr 1.2fr 1.2fr 0.8fr auto;gap:14px;padding:16px 22px;background:var(--ink);color:var(--paper);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;font-weight:600;align-items:center">
+          <div>Vendor</div>
+          <div>Open Docs</div>
+          <div>Priority</div>
+          <div>Deadline</div>
+          <div>Risk</div>
+          <div></div>
+        </div>
+        ${filtered.map(v => pendingQueueRow(v, today, groupName, metaKey)).join('')}
+      </div>
+
+      <div style="margin-top:24px;padding:16px 20px;background:var(--paper-2);border:1.5px solid var(--ink);font-size:13px;line-height:1.5;color:var(--muted)">
+        <b style="color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase">Tip</b> — Sorted by priority then deadline. Click a vendor row to open their required documents. Priority and deadline apply to the whole ${groupName.toLowerCase()} package.
+      </div>
+    `}
+  `;
+  document.getElementById(containerId).innerHTML = html;
+}
+
+function setPriorityFilter(groupName, filter){
+  state[`_filter_${groupName}`] = filter;
+  if(groupName === 'Legal') renderPendingLegal();
+  else renderPendingSecurity();
+}
+
+function pendingQueueRow(v, today, groupName, metaKey){
+  const overdue = v.deadline && v.deadline < today;
+  const dueSoon = v.deadline && !overdue && new Date(v.deadline) - new Date(today) <= 3*86400000;
+  const priorityColor = {urgent:'red', high:'amber', normal:'blue', low:''}[v.priority] || '';
+
+  return `
+    <div style="display:grid;grid-template-columns:2.5fr 1fr 1.2fr 1.2fr 0.8fr auto;gap:14px;padding:16px 22px;border-bottom:1px solid var(--ink);align-items:center;background:${overdue?'#FFE8E8':dueSoon?'#FFF8DC':'var(--paper)'};cursor:pointer" onclick="goToVendorDocs('${v.vendorId}')">
+      <div>
+        <div style="font-weight:700;font-size:15px;margin-bottom:3px">${esc(v.vendorName)}</div>
+        <div style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;letter-spacing:0.05em">${esc(v.country)} · ${labelStr('serviceType',v.serviceType)}</div>
+      </div>
+
+      <div>
+        <span class="pill amber" style="font-size:11px">${v.openCount} OPEN</span>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px;font-family:'JetBrains Mono',monospace">${v.openDocs.slice(0,2).map(d=>d.key).join(' · ')}${v.openDocs.length>2?' …':''}</div>
+      </div>
+
+      <div onclick="event.stopPropagation()">
+        <select onchange="setVendorQueuePriority('${v.vendorId}','${metaKey}',this.value,'${groupName}')" style="width:100%;padding:6px 8px;border:1.5px solid var(--ink);background:var(--paper);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.1em;font-weight:600;text-transform:uppercase;cursor:pointer;color:${priorityColor==='red'?'var(--red)':priorityColor==='amber'?'var(--amber)':'var(--ink)'}">
+          <option value="urgent" ${v.priority==='urgent'?'selected':''}>🔥 Urgent</option>
+          <option value="high" ${v.priority==='high'?'selected':''}>⚠ High</option>
+          <option value="normal" ${v.priority==='normal'?'selected':''}>● Normal</option>
+          <option value="low" ${v.priority==='low'?'selected':''}>○ Low</option>
+        </select>
+      </div>
+
+      <div onclick="event.stopPropagation()">
+        <input type="date" onchange="setVendorQueueDeadline('${v.vendorId}','${metaKey}',this.value,'${groupName}')" value="${v.deadline||''}" style="width:100%;padding:6px 8px;border:1.5px solid var(--ink);background:var(--paper);font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;color:${overdue?'var(--red)':dueSoon?'var(--amber)':'var(--ink)'};font-weight:${overdue||dueSoon?'700':'400'}">
+        ${overdue ? `<div style="font-size:10px;color:var(--red);font-weight:700;margin-top:2px;font-family:'JetBrains Mono',monospace">⚠ OVERDUE</div>` : dueSoon ? `<div style="font-size:10px;color:var(--amber);font-weight:700;margin-top:2px;font-family:'JetBrains Mono',monospace">DUE SOON</div>` : ''}
+      </div>
+
+      <div><span class="pill ${v.risk==='High'?'red':v.risk==='Medium'?'amber':'green'}">${v.risk}</span></div>
+
+      <div><span style="font-size:20px;color:var(--muted)">›</span></div>
+    </div>
+  `;
+}
+
+function setVendorQueuePriority(vendorId, metaKey, priority, groupName){
+  const vendors = loadVendors();
+  const v = vendors.find(x=>x.id===vendorId);
+  if(!v) return;
+  if(!v.legalMeta[metaKey]) v.legalMeta[metaKey] = {};
+  v.legalMeta[metaKey].priority = priority;
+  v.history.push({time:new Date().toISOString(), text:`Set ${groupName} priority to ${priority}`});
+  v.updatedAt = new Date().toISOString();
+  saveVendors(vendors);
+  if(groupName === 'Legal') renderPendingLegal();
+  else renderPendingSecurity();
+  renderSidebar();
+}
+
+function setVendorQueueDeadline(vendorId, metaKey, deadline, groupName){
+  const vendors = loadVendors();
+  const v = vendors.find(x=>x.id===vendorId);
+  if(!v) return;
+  if(!v.legalMeta[metaKey]) v.legalMeta[metaKey] = {};
+  v.legalMeta[metaKey].deadline = deadline || null;
+  v.history.push({time:new Date().toISOString(), text:`Set ${groupName} deadline to ${deadline||'none'}`});
+  v.updatedAt = new Date().toISOString();
+  saveVendors(vendors);
+  if(groupName === 'Legal') renderPendingLegal();
+  else renderPendingSecurity();
+}
+
+function goToVendorDocs(vendorId){
+  showView('detail', vendorId);
+  setTimeout(() => {
+    const cards = document.querySelectorAll('#detail-content .card');
+    for(const card of cards){
+      const head = card.querySelector('.card-head h3');
+      if(head && head.textContent.trim().toLowerCase().includes('required documents')){
+        card.scrollIntoView({behavior:'smooth', block:'start'});
+        break;
+      }
+    }
+  }, 150);
+}
+
+// ═══════════════════════════════════════════════════
+// CONTRACT RENEWALS
+// ═══════════════════════════════════════════════════
+function getVendorsWithEndDate(){
+  const vendors = loadVendors();
+  return vendors.filter(v => v.contractEndDate);
+}
+
+function daysUntil(dateStr){
+  if(!dateStr) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const end = new Date(dateStr); end.setHours(0,0,0,0);
+  return Math.round((end - today) / 86400000);
+}
+
+function renewalBucket(dateStr){
+  const days = daysUntil(dateStr);
+  if(days === null) return 'unknown';
+  if(days < 0) return 'expired';
+  if(days <= 30) return 'urgent';
+  if(days <= 90) return 'soon';
+  return 'later';
+}
+
+function renderRenewals(){
+  const vendors = getVendorsWithEndDate();
+  const filterKey = '_filter_Renewals';
+  const activeFilter = state[filterKey] || 'all';
+
+  let filtered = vendors;
+  if(activeFilter !== 'all'){
+    filtered = vendors.filter(v => renewalBucket(v.contractEndDate) === activeFilter);
+  }
+
+  // sort: earliest end date first
+  filtered.sort((a,b) => a.contractEndDate.localeCompare(b.contractEndDate));
+
+  const counts = {
+    all: vendors.length,
+    expired: vendors.filter(v => renewalBucket(v.contractEndDate)==='expired').length,
+    urgent: vendors.filter(v => renewalBucket(v.contractEndDate)==='urgent').length,
+    soon: vendors.filter(v => renewalBucket(v.contractEndDate)==='soon').length,
+    later: vendors.filter(v => renewalBucket(v.contractEndDate)==='later').length,
+  };
+
+  const allVendors = loadVendors();
+  const noDateCount = allVendors.length - vendors.length;
+
+  const html = `
+    <div class="section-head">
+      <div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:0.15em;text-transform:uppercase;margin-bottom:8px">Renewal pipeline · alerts within 30 days</div>
+        <h2 class="display">Contract <em>Renewals</em></h2>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:0.1em">${filtered.length}/${vendors.length} VENDORS</div>
+        <button class="btn btn-primary" onclick="showView('new')">+ New Request</button>
+      </div>
+    </div>
+
+    <div class="filters" style="margin-bottom:24px">
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-right:8px">Filter:</span>
+      <button class="filter-chip ${activeFilter==='all'?'active':''}" onclick="setRenewalsFilter('all')">All <span style="opacity:0.6">(${counts.all})</span></button>
+      <button class="filter-chip ${activeFilter==='expired'?'active':''}" onclick="setRenewalsFilter('expired')" style="${activeFilter==='expired'?'background:var(--red);color:var(--paper);border-color:var(--red)':'color:var(--red)'}">⚠ Expired <span style="opacity:0.6">(${counts.expired})</span></button>
+      <button class="filter-chip ${activeFilter==='urgent'?'active':''}" onclick="setRenewalsFilter('urgent')" style="${activeFilter==='urgent'?'background:var(--amber);color:var(--paper);border-color:var(--amber)':'color:var(--amber)'}">🔥 ≤30 days <span style="opacity:0.6">(${counts.urgent})</span></button>
+      <button class="filter-chip ${activeFilter==='soon'?'active':''}" onclick="setRenewalsFilter('soon')">⌛ 31–90 days <span style="opacity:0.6">(${counts.soon})</span></button>
+      <button class="filter-chip ${activeFilter==='later'?'active':''}" onclick="setRenewalsFilter('later')">○ &gt; 90 days <span style="opacity:0.6">(${counts.later})</span></button>
+    </div>
+
+    ${noDateCount > 0 ? `
+      <div style="margin-bottom:24px;padding:14px 18px;background:#FFF3CD;border:1.5px solid var(--amber);font-size:13px;line-height:1.5">
+        <b style="color:var(--amber);font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase">Heads up</b> — ${noDateCount} vendor${noDateCount===1?'':'s'} don't have a contract end date set yet. Open the vendor and add the end date from their MSA / Service Agreement to surface here.
+      </div>
+    ` : ''}
+
+    ${filtered.length === 0 ? `
+      <div class="empty-state">
+        <h3>${vendors.length === 0 ? 'No end dates yet.' : 'No matches.'}</h3>
+        <p>${vendors.length === 0 ? 'Set contract end dates on individual vendors to see the renewal pipeline here.' : 'No vendors match this filter.'}</p>
+      </div>
+    ` : `
+      <div style="border:2px solid var(--ink);background:var(--paper);box-shadow:var(--shadow);overflow:hidden">
+        <div style="display:grid;grid-template-columns:2.5fr 1.2fr 1fr 1fr 0.8fr auto;gap:14px;padding:16px 22px;background:var(--ink);color:var(--paper);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;font-weight:600;align-items:center">
+          <div>Vendor</div>
+          <div>Contract End</div>
+          <div>Days Left</div>
+          <div>Status</div>
+          <div>Risk</div>
+          <div></div>
+        </div>
+        ${filtered.map(v => renewalsRow(v)).join('')}
+      </div>
+
+      <div style="margin-top:24px;padding:16px 20px;background:var(--paper-2);border:1.5px solid var(--ink);font-size:13px;line-height:1.5;color:var(--muted)">
+        <b style="color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase">Tip</b> — End dates come from the MSA or Service Agreement. Update the end date on the vendor page after the contract is signed. Sorted by earliest end date.
+      </div>
+    `}
+  `;
+  document.getElementById('renewals-content').innerHTML = html;
+}
+
+function renewalsRow(v){
+  const days = daysUntil(v.contractEndDate);
+  const bucket = renewalBucket(v.contractEndDate);
+  const bg = bucket==='expired' ? '#FFE8E8' : bucket==='urgent' ? '#FFF3CD' : 'var(--paper)';
+
+  let statusBadge = '';
+  if(bucket === 'expired') statusBadge = `<span class="pill red">⚠ EXPIRED</span>`;
+  else if(bucket === 'urgent') statusBadge = `<span class="pill amber">🔥 RENEW NOW</span>`;
+  else if(bucket === 'soon') statusBadge = `<span class="pill blue">⌛ UPCOMING</span>`;
+  else statusBadge = `<span class="pill">○ ACTIVE</span>`;
+
+  const daysText = days < 0 ? `<span style="color:var(--red);font-weight:700">${Math.abs(days)} ago</span>` :
+                   days <= 30 ? `<span style="color:var(--amber);font-weight:700">${days} days</span>` :
+                   `<span style="color:var(--ink)">${days} days</span>`;
+
+  return `
+    <div style="display:grid;grid-template-columns:2.5fr 1.2fr 1fr 1fr 0.8fr auto;gap:14px;padding:16px 22px;border-bottom:1px solid var(--ink);align-items:center;background:${bg};cursor:pointer" onclick="showView('detail','${v.id}')">
+      <div>
+        <div style="font-weight:700;font-size:15px;margin-bottom:3px">${esc(v.data.vendorName)}</div>
+        <div style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;letter-spacing:0.05em">${esc(v.data.country)} · ${labelStr('serviceType',v.data.serviceType)} · ${labelStr('spend',v.data.spend)}</div>
+      </div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600">${dateShort(v.contractEndDate)}</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:13px">${daysText}</div>
+      <div>${statusBadge}</div>
+      <div><span class="pill ${v.plan.risk==='High'?'red':v.plan.risk==='Medium'?'amber':'green'}">${v.plan.risk}</span></div>
+      <div><span style="font-size:20px;color:var(--muted)">›</span></div>
+    </div>
+  `;
+}
+
+function setRenewalsFilter(filter){
+  state._filter_Renewals = filter;
+  renderRenewals();
+}
+
+function setContractEndDate(vendorId, endDate){
+  const vendors = loadVendors();
+  const v = vendors.find(x=>x.id===vendorId);
+  if(!v) return;
+  v.contractEndDate = endDate || null;
+  v.history.push({time:new Date().toISOString(), text:`Contract end date set to ${endDate||'none'}`});
+  v.updatedAt = new Date().toISOString();
+  saveVendors(vendors);
+  renderVendorDetail(vendorId);
+  renderSidebar();
+}
+
+// ═══════════════════════════════════════════════════
+// VENDOR DETAIL
+// ═══════════════════════════════════════════════════
+function renderVendorDetail(id){
+  const vendors = loadVendors();
+  const v = vendors.find(x => x.id === id);
+  if(!v){ showView('vendors'); return; }
+  const d = v.data, p = v.plan;
+  renderSidebar();
+
+  const docsByGroup = {};
+  p.docs.forEach(doc=>{
+    if(!docsByGroup[doc.group]) docsByGroup[doc.group] = [];
+    docsByGroup[doc.group].push(doc);
+  });
+
+  document.getElementById('detail-content').innerHTML = `
+    <div style="margin-bottom:24px;display:flex;gap:8px">
+      <button class="btn btn-small" onclick="showView('vendors')">← Vendors</button>
+      <button class="btn btn-small" onclick="editVendor('${v.id}')">Edit</button>
+      <button class="btn btn-small btn-danger" onclick="deleteVendor('${v.id}')">Delete</button>
+    </div>
+    <div class="section-head">
+      <div>
+        <h2 class="display">${esc(d.vendorName)}</h2>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          <span class="pill ${p.risk==='High'?'red':p.risk==='Medium'?'amber':'green'}">${p.risk} Risk</span>
+          <span class="pill ${statusColor(v.status)}">${statusLabel(v.status)}</span>
+          <span class="pill blue">${labelStr('serviceType',d.serviceType)}</span>
+          <span class="pill">${d.country}</span>
+          <span class="pill">${p.timeline}</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select class="text-input" style="width:auto;padding:10px 14px" onchange="setStatus('${v.id}', this.value)">
+          <option value="in_review" ${v.status==='in_review'?'selected':''}>In Review</option>
+          <option value="approved" ${v.status==='approved'?'selected':''}>Approved</option>
+          <option value="rejected" ${v.status==='rejected'?'selected':''}>Rejected</option>
+        </select>
+        <button class="btn btn-accent" onclick="openEmailModal('${v.id}','full')">↗ Send full package</button>
+      </div>
+    </div>
+
+    <div class="vendor-detail">
+      <div class="vd-main">
+        <div class="card">
+          <div class="card-head"><h3>Required documents</h3><span class="badge">${p.docs.length} ITEMS</span></div>
+          <div class="card-body">
+            ${Object.keys(docsByGroup).map(group => `
+              <div style="margin-bottom:18px">
+                <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:2px solid var(--ink);margin-bottom:10px">
+                  <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;text-transform:uppercase;font-weight:700">${group}</div>
+                  <button class="btn btn-small" onclick="emailGroup('${v.id}','${group}')">↗ Email ${group}</button>
+                </div>
+                ${docsByGroup[group].map(doc => {
+                  const upload = v.supplierUploads[doc.key];
+                  const signed = v.signedDocs[doc.key];
+                  const dsStatus = v.docusignStatus[doc.key];
+                  const isComplete = v.docsCompleted.includes(doc.key);
+                  return `
+                  <div class="doc-row">
+                    <div class="doc-info">
+                      <div class="doc-icon ${signed?'':isComplete?'':'amber'}" style="${signed?'background:var(--green);color:var(--paper)':''}">${signed?'✓':isComplete?'✓':'!'}</div>
+                      <div style="min-width:0;flex:1">
+                        <div class="doc-name">
+                          ${doc.name}
+                          ${signed ? `<span class="doc-source" style="background:#D4EDDA;color:var(--green);border-color:var(--green)" title="Signed document uploaded">✓ SIGNED</span>` : ''}
+                          ${upload && !signed ? `<span class="doc-source supplier" title="Supplier's template uploaded">⬆ SUPPLIER FILE</span>` : ''}
+                          ${dsStatus === 'sent' && !signed ? `<span class="ds-status sent" onclick="if(confirm('Mark this document as signed in DocuSign?')) markDocuSignSigned('${v.id}','${doc.key}')" style="cursor:pointer" title="Click to mark as signed">⌛ DOCUSIGN SENT — click when signed</span>` : ''}
+                          ${dsStatus === 'signed' && !signed ? `<span class="ds-status signed">✓ SIGNED VIA DOCUSIGN</span>` : ''}
+                        </div>
+                        <div class="doc-desc">
+                          ${signed ? `<b style="color:var(--green)">Signed file:</b> ${esc(signed.fileName)} · uploaded ${dateShort(signed.uploadedAt)}` : upload ? `<b style="color:var(--accent-2)">Supplier file:</b> ${esc(upload.fileName)} · uploaded ${dateShort(upload.uploadedAt)}` : doc.desc}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="doc-actions">
+                      ${doc.generatable && !upload && !signed ? `<button class="btn btn-small" onclick="downloadDoc('${v.id}','${doc.key}')" title="Download our template">↓ Our template</button>` : ''}
+                      ${upload && !signed ? `<button class="btn btn-small" onclick="downloadSupplierFile('${v.id}','${doc.key}')" title="Download supplier's uploaded file">↓ Supplier file</button>` : ''}
+                      ${signed ? `<button class="btn btn-small" onclick="downloadSignedDoc('${v.id}','${doc.key}')" title="Download signed document" style="background:var(--green);color:var(--paper);border-color:var(--green)">↓ Signed file</button>` : ''}
+                      ${!signed ? `<label class="btn btn-small" style="cursor:pointer" title="Upload supplier's own template/version">
+                        ⬆ ${upload?'Replace template':'Use supplier template'}
+                        <input type="file" class="upload-input" onchange="uploadSupplierFile('${v.id}','${doc.key}', this)" accept=".pdf,.doc,.docx">
+                      </label>` : ''}
+                      <label class="btn btn-small" style="cursor:pointer;background:#D4EDDA;border-color:var(--green);color:var(--green)" title="Upload signed/executed version of this document">
+                        ✓ ${signed?'Replace signed':'Upload signed'}
+                        <input type="file" class="upload-input" onchange="uploadSignedDoc('${v.id}','${doc.key}', this)" accept=".pdf,.doc,.docx">
+                      </label>
+                      ${doc.generatable || upload ? `<button class="btn btn-small" style="background:#000;color:#FFCC00;border-color:#000" onclick="sendToDocuSign('${v.id}','${doc.key}')" title="Send via DocuSign for e-signature"><span class="docusign-icon">DS</span> Send to sign</button>` : ''}
+                      ${signed ? `<button class="btn btn-small btn-danger" onclick="removeSignedDoc('${v.id}','${doc.key}')" title="Remove signed file">×</button>` : upload ? `<button class="btn btn-small btn-danger" onclick="removeSupplierFile('${v.id}','${doc.key}')" title="Remove supplier file">×</button>` : ''}
+                      ${!signed ? `<button class="btn btn-small ${isComplete?'btn-primary':''}" onclick="toggleDocComplete('${v.id}','${doc.key}')">${isComplete?'✓ Done':'Mark done'}</button>` : ''}
+                    </div>
+                  </div>
+                `;}).join('')}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Workflow</h3><span class="badge">${p.flow.length} STEPS</span></div>
+          <div class="card-body">
+            ${p.flow.map((s,i)=>`
+              <div class="doc-row">
+                <div class="doc-info">
+                  <div class="doc-icon" style="background:var(--accent)">${i+1}</div>
+                  <div><div class="doc-name">${s.title}</div><div class="doc-desc">${s.who} · SLA ${s.sla}</div></div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="vd-main">
+        <div class="card">
+          <div class="card-head"><h3>Vendor info</h3></div>
+          <div class="card-body">
+            <div class="info-grid">
+              <div class="info-cell"><div class="l">Country</div><div class="v">${d.country}</div></div>
+              <div class="info-cell"><div class="l">Annual Spend</div><div class="v">${labelStr('spend',d.spend)}</div></div>
+              <div class="info-cell"><div class="l">Service</div><div class="v">${labelStr('serviceType',d.serviceType)}</div></div>
+              <div class="info-cell"><div class="l">AI Service</div><div class="v">${boolLabel(d.isAIService)}</div></div>
+              <div class="info-cell"><div class="l">Contact</div><div class="v" style="font-size:13px">${esc(d.contactName)||'—'}<br><span style="font-weight:400;color:var(--muted);font-size:11px">${esc(d.contactEmail)||''}</span></div></div>
+              <div class="info-cell"><div class="l">Requester</div><div class="v" style="font-size:13px">${esc(d.requesterName)||'—'}<br><span style="font-weight:400;color:var(--muted);font-size:11px">${esc(d.requesterEmail)||''}</span></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Contract term</h3>${v.contractEndDate ? `<span class="badge" style="background:${renewalBucket(v.contractEndDate)==='expired'?'var(--red)':renewalBucket(v.contractEndDate)==='urgent'?'var(--amber)':'rgba(244,241,234,0.2)'};color:var(--paper)">${renewalBucket(v.contractEndDate)==='expired'?'EXPIRED':renewalBucket(v.contractEndDate)==='urgent'?'≤30 DAYS':daysUntil(v.contractEndDate)+' DAYS'}</span>`:'<span class="badge">NOT SET</span>'}</div>
+          <div class="card-body">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.4">Set the contract end date from the signed MSA / Service Agreement. Vendor will appear in the Renewals queue 30 days before expiry.</div>
+            <label class="field-label" style="font-size:11px;margin-bottom:6px">Contract end date</label>
+            <input type="date" class="text-input" value="${v.contractEndDate||''}" onchange="setContractEndDate('${v.id}',this.value)" style="font-family:'JetBrains Mono',monospace;font-size:14px">
+            ${v.contractEndDate ? `<div style="margin-top:10px;font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace">End: ${dateShort(v.contractEndDate)} · ${daysUntil(v.contractEndDate)<0?'expired '+Math.abs(daysUntil(v.contractEndDate))+' days ago':daysUntil(v.contractEndDate)+' days remaining'}</div>`:''}
+          </div>
+        </div>
+
+        ${(d.businessNeed || d.dataShared) ? `
+        <div class="card">
+          <div class="card-head"><h3>Business context</h3><span class="badge">FROM REQUESTER</span></div>
+          <div class="card-body">
+            ${d.businessNeed ? `
+              <div style="margin-bottom:16px">
+                <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Business need</div>
+                <div style="font-size:13px;line-height:1.5;white-space:pre-wrap">${esc(d.businessNeed)}</div>
+              </div>
+            ` : ''}
+            ${d.dataShared ? `
+              <div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Data to be shared / stored</div>
+                <div style="font-size:13px;line-height:1.5;white-space:pre-wrap">${esc(d.dataShared)}</div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+        ` : ''}
+
+        <div class="card">
+          <div class="card-head"><h3>Approvers</h3></div>
+          <div class="card-body">
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              ${p.approvers.map(a => `<span class="pill">${a}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Activity log</h3></div>
+          <div class="card-body">
+            <div class="timeline">
+              ${[...v.history].reverse().map(h=>`
+                <div class="tl-item">
+                  <div class="tl-time">${dateLong(h.time)}</div>
+                  <div class="tl-text">${esc(h.text)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function setStatus(id, status){
+  const vendors = loadVendors();
+  const v = vendors.find(x=>x.id===id);
+  if(!v) return;
+  v.status = status;
+  v.history.push({time:new Date().toISOString(), text:`Status changed to ${statusLabel(status)}`});
+  v.updatedAt = new Date().toISOString();
+  saveVendors(vendors);
+  renderVendorDetail(id);
+}
+
+// Auto-sync status based on document completion. Does not save — caller must save.
+// Returns true if status was changed.
+function syncVendorStatus(v){
+  if(!v.plan || !v.plan.docs || v.plan.docs.length === 0) return false;
+  // Approved status was set manually — don't auto-revert except to higher state
+  // Rejected — leave alone, manual decision
+  if(v.status === 'rejected') return false;
+
+  const totalDocs = v.plan.docs.length;
+  const completedCount = v.plan.docs.filter(d =>
+    v.docsCompleted.includes(d.key) || v.signedDocs[d.key]
+  ).length;
+  const allDone = completedCount === totalDocs;
+
+  let newStatus = v.status;
+  if(allDone && v.status !== 'approved'){
+    newStatus = 'approved';
+  } else if(!allDone && v.status === 'approved'){
+    newStatus = 'in_review';
+  } else if(v.status === 'pending'){
+    // Legacy migration — old "pending" vendors become in_review
+    newStatus = 'in_review';
+  }
+
+  if(newStatus !== v.status){
+    const prev = v.status;
+    v.status = newStatus;
+    v.history.push({time:new Date().toISOString(), text:`Status auto-updated: ${statusLabel(prev)} → ${statusLabel(newStatus)} (${completedCount}/${totalDocs} docs complete)`});
+    return true;
+  }
+  return false;
+}
+
+function toggleDocComplete(id, docKey){
+  const vendors = loadVendors();
+  const v = vendors.find(x=>x.id===id);
+  if(!v) return;
+  if(v.docsCompleted.includes(docKey)){
+    v.docsCompleted = v.docsCompleted.filter(k=>k!==docKey);
+    v.history.push({time:new Date().toISOString(), text:`Marked ${docKey} as incomplete`});
+  } else {
+    v.docsCompleted.push(docKey);
+    v.history.push({time:new Date().toISOString(), text:`Marked ${docKey} as complete`});
+  }
+  syncVendorStatus(v);
+  v.updatedAt = new Date().toISOString();
+  saveVendors(vendors);
+  renderVendorDetail(id);
+}
+
+function editVendor(id){
+  const v = loadVendors().find(x=>x.id===id);
+  if(!v) return;
+  state.editingId = id;
+  state.data = {...v.data, preUploads:{}};  // fresh upload slot for any new pre-uploads
+  state.step = 0;
+  showView('new');
+}
+
+function deleteVendor(id){
+  if(!confirm('Delete this vendor? This cannot be undone.')) return;
+  const vendors = loadVendors().filter(v=>v.id!==id);
+  saveVendors(vendors);
+  showView('vendors');
+}
+
+// ═══════════════════════════════════════════════════
+// DOCUMENT GENERATION (as .doc files - opens in Word)
+// ═══════════════════════════════════════════════════
+function downloadDoc(vendorId, docKey){
+  const v = loadVendors().find(x=>x.id===vendorId);
+  if(!v) return;
+  const html = generateDocHTML(docKey, v);
+  const blob = new Blob(['\ufeff'+html], {type:'application/msword'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${docKey}_${v.data.vendorName.replace(/\s+/g,'_')}.doc`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  const vendors = loadVendors();
+  const vendor = vendors.find(x=>x.id===vendorId);
+  vendor.history.push({time:new Date().toISOString(), text:`Downloaded our ${docKey} template`});
+  saveVendors(vendors);
+  renderVendorDetail(vendorId);
+}
+
+// ─── SUPPLIER FILE UPLOAD ───
+function uploadSupplierFile(vendorId, docKey, inputEl){
+  const file = inputEl.files[0];
+  if(!file) return;
+
+  // size limit ~4MB (localStorage is limited to ~5MB total)
+  if(file.size > 4 * 1024 * 1024){
+    alert('File too large. Maximum 4MB for localStorage. For larger files you\'d need a backend.');
+    inputEl.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    const vendors = loadVendors();
+    const v = vendors.find(x=>x.id===vendorId);
+    if(!v) return;
+    v.supplierUploads[docKey] = {
+      fileName: file.name,
+      dataUrl: e.target.result,
+      mimeType: file.type || 'application/octet-stream',
+      size: file.size,
+      uploadedAt: new Date().toISOString()
+    };
+    v.history.push({time:new Date().toISOString(), text:`Uploaded supplier's ${docKey} template (${file.name})`});
+    v.updatedAt = new Date().toISOString();
+    try {
+      saveVendors(vendors);
+      renderVendorDetail(vendorId);
+    } catch(err){
+      alert('Storage full. Remove some files or vendors first.\n\nlocalStorage limit is ~5MB total across all vendors.');
+    }
+  };
+  reader.onerror = () => alert('Error reading file.');
+  reader.readAsDataURL(file);
+  inputEl.value = '';
+}
+
+function downloadSupplierFile(vendorId, docKey){
+  const v = loadVendors().find(x=>x.id===vendorId);
+  if(!v || !v.supplierUploads[docKey]) return;
+  const upload = v.supplierUploads[docKey];
+  const a = document.createElement('a');
+  a.href = upload.dataUrl;
+  a.download = upload.fileName;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+function removeSupplierFile(vendorId, docKey){
+  if(!confirm('Remove the supplier\'s uploaded file? Our template will be available again.')) return;
+  const vendors = loadVendors();
+  const v = vendors.find(x=>x.id===vendorId);
+  if(!v) return;
+  delete v.supplierUploads[docKey];
+  v.history.push({time:new Date().toISOString(), text:`Removed supplier's ${docKey} file`});
+  v.updatedAt = new Date().toISOString();
+  saveVendors(vendors);
+  renderVendorDetail(vendorId);
+}
+
+// ─── SIGNED DOCUMENT UPLOAD ───
+function uploadSignedDoc(vendorId, docKey, inputEl){
+  const file = inputEl.files[0];
+  if(!file) return;
+  if(file.size > 4 * 1024 * 1024){
+    alert('File too large. Maximum 4MB (browser localStorage limit).');
+    inputEl.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = e => {
+    const vendors = loadVendors();
+    const v = vendors.find(x=>x.id===vendorId);
+    if(!v) return;
+    v.signedDocs[docKey] = {
+      fileName: file.name,
+      dataUrl: e.target.result,
+      mimeType: file.type || 'application/octet-stream',
+      size: file.size,
+      uploadedAt: new Date().toISOString()
+    };
+    // auto-mark as complete + sync DocuSign status if applicable
+    if(!v.docsCompleted.includes(docKey)) v.docsCompleted.push(docKey);
+    if(v.docusignStatus[docKey] === 'sent') v.docusignStatus[docKey] = 'signed';
+    v.history.push({time:new Date().toISOString(), text:`Uploaded signed ${docKey} (${file.name})`});
+    v.updatedAt = new Date().toISOString();
+    syncVendorStatus(v);
+    try {
+      saveVendors(vendors);
+      renderVendorDetail(vendorId);
+    } catch(err){
+      alert('Storage full. Remove some files first.');
+    }
+  };
+  reader.onerror = () => alert('Error reading file.');
+  reader.readAsDataURL(file);
+  inputEl.value = '';
+}
+
+function downloadSignedDoc(vendorId, docKey){
+  const v = loadVendors().find(x=>x.id===vendorId);
+  if(!v || !v.signedDocs[docKey]) return;
+  const signed = v.signedDocs[docKey];
+  const a = document.createElement('a');
+  a.href = signed.dataUrl;
+  a.download = signed.fileName;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+function removeSignedDoc(vendorId, docKey){
+  if(!confirm('Remove the signed document? This will mark the item as not complete.')) return;
+  const vendors = loadVendors();
+  const v = vendors.find(x=>x.id===vendorId);
+  if(!v) return;
+  delete v.signedDocs[docKey];
+  v.docsCompleted = v.docsCompleted.filter(k => k !== docKey);
+  v.history.push({time:new Date().toISOString(), text:`Removed signed ${docKey}`});
+  v.updatedAt = new Date().toISOString();
+  syncVendorStatus(v);
+  saveVendors(vendors);
+  renderVendorDetail(vendorId);
+}
+
+// ─── DOCUSIGN INTEGRATION ───
+function sendToDocuSign(vendorId, docKey){
+  const v = loadVendors().find(x=>x.id===vendorId);
+  if(!v) return;
+  const doc = v.plan.docs.find(d => d.key === docKey);
+  const upload = v.supplierUploads[docKey];
+
+  // build modal content
+  const ctx = {
+    vendorId,
+    docKey,
+    docName: doc.name,
+    fileLabel: upload ? `supplier file: ${upload.fileName}` : `our template: ${docKey}_${v.data.vendorName.replace(/\s+/g,'_')}.doc`,
+    fileSource: upload ? 'supplier' : 'template',
+    recipientName: v.data.contactName || '',
+    recipientEmail: v.data.contactEmail || '',
+    senderName: v.data.requesterName || '',
+    senderEmail: v.data.requesterEmail || ''
+  };
+  state.docusignContext = ctx;
+  buildDocuSignModal();
+}
+
+function buildDocuSignModal(){
+  const ctx = state.docusignContext;
+  document.getElementById('ds-modal-title').textContent = `Send "${ctx.docName}" via DocuSign`;
+  document.getElementById('ds-doc-source').innerHTML = `<b>File to send:</b> ${ctx.fileLabel}`;
+  document.getElementById('ds-recipient-name').value = ctx.recipientName;
+  document.getElementById('ds-recipient-email').value = ctx.recipientEmail;
+  document.getElementById('ds-sender-name').value = ctx.senderName;
+  document.getElementById('ds-subject').value = `Please sign: ${ctx.docName} — LiveU`;
+  document.getElementById('ds-message').value = `Hi ${ctx.recipientName || 'there'},\n\nPlease review and sign the attached ${ctx.docName} for our engagement with LiveU.\n\nIf you have questions, reply to this email.\n\nThanks,\n${ctx.senderName || 'LiveU Procurement'}`;
+  document.getElementById('modal-docusign').classList.add('open');
+}
+
+function closeDocuSignModal(){
+  document.getElementById('modal-docusign').classList.remove('open');
+  state.docusignContext = null;
+}
+
+function executeDocuSign(){
+  const ctx = state.docusignContext;
+  const vendors = loadVendors();
+  const v = vendors.find(x=>x.id===ctx.vendorId);
+  if(!v) return;
+
+  const recipientName = document.getElementById('ds-recipient-name').value.trim();
+  const recipientEmail = document.getElementById('ds-recipient-email').value.trim();
+  const senderName = document.getElementById('ds-sender-name').value.trim();
+  const subject = document.getElementById('ds-subject').value.trim();
+  const message = document.getElementById('ds-message').value.trim();
+
+  if(!recipientEmail){ alert('Recipient email is required.'); return; }
+
+  // STEP 1: download the file so user has it ready
+  if(ctx.fileSource === 'supplier'){
+    downloadSupplierFile(ctx.vendorId, ctx.docKey);
+  } else {
+    downloadDoc(ctx.vendorId, ctx.docKey);
+  }
+
+  // STEP 2: open DocuSign in new tab with pre-fill via URL
+  // DocuSign deep-link URL (sender will need to be logged in)
+  const dsUrl = `https://app.docusign.com/send?` + new URLSearchParams({
+    recipientEmail,
+    recipientName,
+    emailSubject: subject,
+    emailMessage: message
+  }).toString();
+
+  setTimeout(() => {
+    window.open(dsUrl, '_blank');
+  }, 800);
+
+  // STEP 3: update status
+  v.docusignStatus[ctx.docKey] = 'sent';
+  v.history.push({time:new Date().toISOString(), text:`Sent ${ctx.docKey} to ${recipientEmail} via DocuSign`});
+  v.updatedAt = new Date().toISOString();
+  if(v.status === 'pending') v.status = 'in_review';
+  saveVendors(vendors);
+
+  closeDocuSignModal();
+  setTimeout(() => renderVendorDetail(ctx.vendorId), 1000);
+}
+
+function markDocuSignSigned(vendorId, docKey){
+  const vendors = loadVendors();
+  const v = vendors.find(x=>x.id===vendorId);
+  if(!v) return;
+  v.docusignStatus[docKey] = 'signed';
+  if(!v.docsCompleted.includes(docKey)) v.docsCompleted.push(docKey);
+  v.history.push({time:new Date().toISOString(), text:`Marked ${docKey} as signed in DocuSign`});
+  v.updatedAt = new Date().toISOString();
+  syncVendorStatus(v);
+  saveVendors(vendors);
+  renderVendorDetail(vendorId);
+}
+
+function generateDocHTML(key, v){
+  const d = v.data;
+  const today = new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+  const companyName = 'LiveU Ltd.';
+  const head = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head><meta charset='utf-8'><title>${key}</title>
+<style>
+body{font-family:'Calibri','Arial',sans-serif;font-size:11pt;line-height:1.6;color:#222;margin:1in}
+h1{font-family:'Georgia',serif;font-size:22pt;font-weight:normal;border-bottom:2px solid #000;padding-bottom:10pt;margin-bottom:24pt}
+h2{font-family:'Georgia',serif;font-size:13pt;margin-top:24pt;margin-bottom:8pt;color:#000}
+.meta{font-size:9pt;color:#666;letter-spacing:.05em;text-transform:uppercase;margin-bottom:32pt}
+.signbox{margin-top:48pt;border-top:1px solid #000;padding-top:8pt;width:280pt}
+.signbox .l{font-size:9pt;color:#666}
+table{border-collapse:collapse;margin:12pt 0;width:100%}
+td{padding:6pt 10pt;border:1px solid #ccc;font-size:10pt;vertical-align:top}
+td.k{background:#f5f5f5;font-weight:bold;width:35%}
+p{margin:0 0 8pt 0;text-align:justify}
+ol li, ul li{margin-bottom:6pt}
+.fill{background:#FFF9C4;padding:2pt 4pt;border:1px dashed #999}
+</style></head><body>`;
+  const foot = `</body></html>`;
+
+  const templates = {
+    'NDA': () => `${head}
+<h1>Mutual Non-Disclosure Agreement</h1>
+<div class="meta">Reference: NDA-${v.id.slice(-6).toUpperCase()} · Date: ${today}</div>
+
+<p>This Mutual Non-Disclosure Agreement ("Agreement") is entered into as of <b>${today}</b>, by and between:</p>
+
+<table>
+<tr><td class="k">Disclosing Party (Company)</td><td>${companyName}</td></tr>
+<tr><td class="k">Receiving Party (Vendor)</td><td>${esc(d.vendorName)}</td></tr>
+<tr><td class="k">Vendor Contact</td><td>${esc(d.contactName)||'<span class="fill">[Name]</span>'} — ${esc(d.contactEmail)||'<span class="fill">[Email]</span>'}</td></tr>
+<tr><td class="k">Effective Date</td><td>${today}</td></tr>
+</table>
+
+<h2>1. Purpose</h2>
+<p>The parties intend to discuss a potential business relationship related to ${labelStr('serviceType',d.serviceType)} services (the "Purpose"). In connection with the Purpose, each party may disclose certain confidential and proprietary information to the other.</p>
+
+<h2>2. Definition of Confidential Information</h2>
+<p>"Confidential Information" means any non-public information disclosed by one party to the other, whether orally, in writing, or by inspection of tangible or electronic materials, that is designated as confidential or that reasonably should be understood to be confidential given the nature of the information and the circumstances of disclosure.</p>
+
+<h2>3. Obligations</h2>
+<p>The Receiving Party agrees to: (a) hold the Confidential Information in strict confidence; (b) not disclose Confidential Information to any third party without the prior written consent of the Disclosing Party; (c) use Confidential Information solely for the Purpose; and (d) protect Confidential Information using the same degree of care it uses to protect its own confidential information, but in no event less than reasonable care.</p>
+
+<h2>4. Exclusions</h2>
+<p>Confidential Information shall not include information that: (a) is or becomes publicly available through no fault of the Receiving Party; (b) was rightfully in the Receiving Party's possession prior to disclosure; (c) is independently developed by the Receiving Party without use of Confidential Information; or (d) is rightfully received from a third party without obligation of confidentiality.</p>
+
+<h2>5. Term</h2>
+<p>This Agreement shall remain in effect for a period of three (3) years from the Effective Date. The confidentiality obligations herein shall survive termination for an additional period of five (5) years.</p>
+
+<h2>6. Return of Materials</h2>
+<p>Upon termination of this Agreement or upon written request, the Receiving Party shall promptly return or destroy all Confidential Information in its possession.</p>
+
+<h2>7. Governing Law</h2>
+<p>This Agreement shall be governed by the laws of the State of Israel, without regard to conflict of law principles.</p>
+
+<div class="signbox">
+<div class="l">For ${companyName}:</div><br><br>
+<div>Name: <span class="fill">[Signatory Name]</span></div>
+<div>Title: <span class="fill">[Title]</span></div>
+<div>Date: ${today}</div>
+</div>
+
+<div class="signbox">
+<div class="l">For ${esc(d.vendorName)}:</div><br><br>
+<div>Name: ${esc(d.contactName)||'<span class="fill">[Name]</span>'}</div>
+<div>Title: <span class="fill">[Title]</span></div>
+<div>Date: ${today}</div>
+</div>
+${foot}`,
+
+    'DPA': () => `${head}
+<h1>Data Processing Agreement</h1>
+<div class="meta">Reference: DPA-${v.id.slice(-6).toUpperCase()} · Date: ${today}</div>
+
+<p>This Data Processing Agreement ("DPA") supplements and forms part of the agreement between <b>${companyName}</b> ("Controller") and <b>${esc(d.vendorName)}</b> ("Processor") for the provision of ${labelStr('serviceType',d.serviceType)} services.</p>
+
+<h2>1. Definitions</h2>
+<p>Terms used in this DPA shall have the meanings set out in the General Data Protection Regulation (Regulation EU 2016/679) ("GDPR"), including "personal data," "processing," "data subject," "controller," and "processor."</p>
+
+<h2>2. Scope of Processing</h2>
+<table>
+<tr><td class="k">Subject matter</td><td>Provision of ${labelStr('serviceType',d.serviceType)} services</td></tr>
+<tr><td class="k">Duration</td><td>For the term of the master agreement</td></tr>
+<tr><td class="k">Nature and purpose</td><td>${d.isAIService?'AI/ML service provision and ':''}Service delivery in accordance with the master agreement</td></tr>
+<tr><td class="k">Types of personal data</td><td><span class="fill">[Specify: names, contact info, employee data, etc.]</span></td></tr>
+<tr><td class="k">Categories of data subjects</td><td><span class="fill">[Specify: employees, customers, end-users]</span></td></tr>
+</table>
+
+<h2>3. Processor Obligations</h2>
+<p>The Processor shall:</p>
+<ol>
+<li>Process personal data only on documented instructions from the Controller</li>
+<li>Ensure persons authorized to process personal data are bound by confidentiality obligations</li>
+<li>Implement appropriate technical and organizational security measures (Article 32 GDPR)</li>
+<li>Not engage another processor (sub-processor) without prior written authorization</li>
+<li>Assist the Controller in responding to data subject requests</li>
+<li>Notify the Controller without undue delay of any personal data breach</li>
+<li>Delete or return all personal data at the end of the engagement</li>
+</ol>
+
+<h2>4. Security Measures</h2>
+<p>The Processor shall implement and maintain security measures including: encryption of personal data in transit and at rest; ability to ensure ongoing confidentiality, integrity, availability and resilience of processing systems; ability to restore availability and access to personal data in a timely manner; regular testing and evaluation of effectiveness of security measures.</p>
+
+${d.cloudHosted ? `<h2>5. Sub-processors</h2>
+<p>The Processor uses the following sub-processors (cloud infrastructure providers, etc.) listed in Annex II. Any addition or replacement requires Controller approval with 30 days' prior notice.</p>` : ''}
+
+<h2>${d.cloudHosted?'6':'5'}. International Transfers</h2>
+<p>Where personal data is transferred outside the EEA, the parties shall ensure adequate safeguards are in place, including Standard Contractual Clauses (SCCs) where required.</p>
+
+<h2>${d.cloudHosted?'7':'6'}. Audit Rights</h2>
+<p>The Controller may audit the Processor's compliance with this DPA, with reasonable notice, no more than once per year unless a breach has occurred.</p>
+
+<h2>${d.cloudHosted?'8':'7'}. Liability and Indemnity</h2>
+<p>Each party shall be liable for damages caused by processing where it has not complied with GDPR obligations specifically directed to processors, or where it has acted outside or contrary to lawful instructions of the Controller.</p>
+
+<div class="signbox">
+<div class="l">For Controller (${companyName}):</div><br><br>
+<div>Signature: ____________________________</div>
+<div>Name: <span class="fill">[Name]</span></div>
+<div>Date: ${today}</div>
+</div>
+
+<div class="signbox">
+<div class="l">For Processor (${esc(d.vendorName)}):</div><br><br>
+<div>Signature: ____________________________</div>
+<div>Name: ${esc(d.contactName)||'<span class="fill">[Name]</span>'}</div>
+<div>Date: ${today}</div>
+</div>
+${foot}`,
+
+    'NVF': () => `${head}
+<h1>New Vendor Registration Form</h1>
+<div class="meta">Reference: NVF-${v.id.slice(-6).toUpperCase()} · Date: ${today}</div>
+
+<p>Please complete this form to register as a new vendor with <b>${companyName}</b>. All sections are mandatory unless marked otherwise.</p>
+
+<h2>1. Company Information</h2>
+<table>
+<tr><td class="k">Legal Name</td><td>${esc(d.vendorName)}</td></tr>
+<tr><td class="k">Trading Name (if different)</td><td><span class="fill">[Trading name]</span></td></tr>
+<tr><td class="k">Country of Registration</td><td>${d.country}</td></tr>
+<tr><td class="k">Tax ID / VAT Number</td><td><span class="fill">[Tax ID]</span></td></tr>
+<tr><td class="k">Date of Incorporation</td><td><span class="fill">[DD/MM/YYYY]</span></td></tr>
+<tr><td class="k">Registered Address</td><td><span class="fill">[Full address]</span></td></tr>
+</table>
+
+<h2>2. Primary Contact</h2>
+<table>
+<tr><td class="k">Contact Name</td><td>${esc(d.contactName)||'<span class="fill">[Name]</span>'}</td></tr>
+<tr><td class="k">Email</td><td>${esc(d.contactEmail)||'<span class="fill">[Email]</span>'}</td></tr>
+<tr><td class="k">Phone</td><td><span class="fill">[Phone]</span></td></tr>
+<tr><td class="k">Position</td><td><span class="fill">[Position]</span></td></tr>
+</table>
+
+<h2>3. Banking Details</h2>
+<table>
+<tr><td class="k">Bank Name</td><td><span class="fill">[Bank name]</span></td></tr>
+<tr><td class="k">Account Holder Name</td><td><span class="fill">[Account holder]</span></td></tr>
+<tr><td class="k">Account Number / IBAN</td><td><span class="fill">[Account number]</span></td></tr>
+<tr><td class="k">SWIFT / BIC Code</td><td><span class="fill">[SWIFT]</span></td></tr>
+<tr><td class="k">Bank Address</td><td><span class="fill">[Bank address]</span></td></tr>
+<tr><td class="k">Routing Number (US only)</td><td><span class="fill">[Routing]</span></td></tr>
+</table>
+
+<h2>4. Payment Terms</h2>
+<table>
+<tr><td class="k">Default Payment Terms</td><td>${d.paymentTerms==='nonstandard'?'<b>Non-standard</b> (requires Finance approval)':'Net 30'}</td></tr>
+<tr><td class="k">Preferred Currency</td><td><span class="fill">[USD/EUR/ILS/etc.]</span></td></tr>
+<tr><td class="k">Invoicing Email</td><td><span class="fill">[AR email]</span></td></tr>
+</table>
+
+<h2>5. Compliance</h2>
+<table>
+<tr><td class="k">Insurance Certificate?</td><td>${d.insurance||d.onsiteWork?'☐ Attached':'N/A'}</td></tr>
+<tr><td class="k">Subject to Sanctions?</td><td>${d.country==='RU'?'<b>FLAGGED — Compliance escalation required</b>':'☐ No (vendor attestation)'}</td></tr>
+</table>
+
+<h2>6. Authorization</h2>
+<p>The undersigned certifies that the information provided is accurate and complete. ${companyName} may verify any information provided.</p>
+
+<div class="signbox">
+<div class="l">Authorized signatory:</div><br><br>
+<div>Name: ${esc(d.contactName)||'<span class="fill">[Name]</span>'}</div>
+<div>Title: <span class="fill">[Title]</span></div>
+<div>Date: ${today}</div>
+</div>
+${foot}`,
+
+    'SQ': () => `${head}
+<h1>Vendor Security Questionnaire</h1>
+<div class="meta">Reference: SQ-${v.id.slice(-6).toUpperCase()} · Date: ${today} · Vendor: ${esc(d.vendorName)}</div>
+
+<p>Please answer all questions accurately. Responses inform our security risk assessment of your services.</p>
+
+<h2>Section 1: Organizational Security</h2>
+<table>
+<tr><td class="k">1.1 Do you have a documented Information Security Policy?</td><td>☐ Yes ☐ No — <span class="fill">[Provide reference]</span></td></tr>
+<tr><td class="k">1.2 Do you have a designated CISO or security lead?</td><td><span class="fill">[Name, title]</span></td></tr>
+<tr><td class="k">1.3 Security certifications held (SOC 2, ISO 27001, etc.)</td><td><span class="fill">[List certifications]</span></td></tr>
+<tr><td class="k">1.4 Date of most recent independent security audit</td><td><span class="fill">[Date]</span></td></tr>
+</table>
+
+<h2>Section 2: Access Control</h2>
+<table>
+<tr><td class="k">2.1 Do you enforce MFA for all administrative access?</td><td>☐ Yes ☐ No</td></tr>
+<tr><td class="k">2.2 Do you implement role-based access control (RBAC)?</td><td>☐ Yes ☐ No</td></tr>
+<tr><td class="k">2.3 How frequently are access rights reviewed?</td><td><span class="fill">[Frequency]</span></td></tr>
+<tr><td class="k">2.4 Are user activities logged and monitored?</td><td>☐ Yes ☐ No</td></tr>
+</table>
+
+<h2>Section 3: Data Protection</h2>
+<table>
+<tr><td class="k">3.1 Is data encrypted in transit (TLS 1.2+)?</td><td>☐ Yes ☐ No</td></tr>
+<tr><td class="k">3.2 Is data encrypted at rest (AES-256)?</td><td>☐ Yes ☐ No</td></tr>
+<tr><td class="k">3.3 Where is customer data physically hosted?</td><td><span class="fill">[Region/country]</span></td></tr>
+<tr><td class="k">3.4 Data retention and deletion policy</td><td><span class="fill">[Describe]</span></td></tr>
+${d.piiAccess?`<tr><td class="k">3.5 GDPR compliance program in place?</td><td>☐ Yes ☐ No</td></tr>`:''}
+</table>
+
+<h2>Section 4: Incident Response</h2>
+<table>
+<tr><td class="k">4.1 Do you have a documented incident response plan?</td><td>☐ Yes ☐ No</td></tr>
+<tr><td class="k">4.2 SLA for breach notification to customers</td><td><span class="fill">[Hours]</span></td></tr>
+<tr><td class="k">4.3 Any security incidents in the last 24 months?</td><td><span class="fill">[Describe]</span></td></tr>
+</table>
+
+<h2>Section 5: Business Continuity</h2>
+<table>
+<tr><td class="k">5.1 Do you have a BCP/DR plan?</td><td>☐ Yes ☐ No</td></tr>
+<tr><td class="k">5.2 Recovery Time Objective (RTO)</td><td><span class="fill">[Hours]</span></td></tr>
+<tr><td class="k">5.3 Recovery Point Objective (RPO)</td><td><span class="fill">[Hours]</span></td></tr>
+<tr><td class="k">5.4 Last DR test date</td><td><span class="fill">[Date]</span></td></tr>
+</table>
+
+${d.isAIService?`<h2>Section 6: AI/ML Specific</h2>
+<table>
+<tr><td class="k">6.1 Do you use customer data to train your models?</td><td>☐ Yes ☐ No</td></tr>
+<tr><td class="k">6.2 Are models hosted by you or third parties?</td><td><span class="fill">[Provider]</span></td></tr>
+<tr><td class="k">6.3 Can customer opt out of training data use?</td><td>☐ Yes ☐ No</td></tr>
+<tr><td class="k">6.4 Model output bias testing performed?</td><td><span class="fill">[Describe]</span></td></tr>
+</table>`:''}
+
+<div class="signbox">
+<div class="l">Completed by:</div><br><br>
+<div>Name: ${esc(d.contactName)||'<span class="fill">[Name]</span>'}</div>
+<div>Title: <span class="fill">[Title]</span></div>
+<div>Date: ${today}</div>
+</div>
+${foot}`,
+
+    'MSA': () => `${head}
+<h1>Master Service Agreement</h1>
+<div class="meta">Reference: MSA-${v.id.slice(-6).toUpperCase()} · Date: ${today}</div>
+<p>This Master Service Agreement ("Agreement") is entered into between <b>${companyName}</b> ("Customer") and <b>${esc(d.vendorName)}</b> ("Vendor") as of ${today}.</p>
+<h2>1. Services</h2><p>Vendor shall provide ${labelStr('serviceType',d.serviceType)} services as detailed in one or more Order Forms or Statements of Work executed under this Agreement.</p>
+<h2>2. Term and Termination</h2><p>This Agreement shall commence on the Effective Date and continue until terminated. Either party may terminate for material breach with 30 days written notice if not cured.</p>
+<h2>3. Fees and Payment</h2><p>Fees shall be set forth in each Order Form. Payment terms: ${d.paymentTerms==='nonstandard'?'as specified in Order Form':'Net 30 from invoice date'}. Estimated annual spend: ${labelStr('spend',d.spend)}.</p>
+<h2>4. Intellectual Property</h2><p>Each party retains ownership of its pre-existing IP. Vendor grants Customer a non-exclusive license to use the Services. Customer Data remains the sole property of Customer.</p>
+<h2>5. Confidentiality</h2><p>Both parties shall maintain the confidentiality of the other party's Confidential Information per the NDA executed separately.</p>
+<h2>6. Warranties</h2><p>Vendor warrants the Services will be performed in a professional manner consistent with industry standards.</p>
+<h2>7. Limitation of Liability</h2><p>Except for breaches of confidentiality, IP infringement, or gross negligence, each party's aggregate liability shall not exceed the fees paid in the 12 months preceding the claim.</p>
+<h2>8. Indemnification</h2><p>Each party shall indemnify the other for third-party claims arising from its own negligence or breach of this Agreement.</p>
+<h2>9. Governing Law</h2><p>This Agreement is governed by the laws of Israel. Disputes shall be resolved in the courts of Tel Aviv-Jaffa.</p>
+<div class="signbox"><div class="l">For ${companyName}:</div><br><br><div>Signature: ___________________</div><div>Date: ${today}</div></div>
+<div class="signbox"><div class="l">For ${esc(d.vendorName)}:</div><br><br><div>Signature: ___________________</div><div>Date: ${today}</div></div>
+${foot}`,
+
+    'SOW': () => `${head}
+<h1>Statement of Work</h1>
+<div class="meta">Reference: SOW-${v.id.slice(-6).toUpperCase()} · Vendor: ${esc(d.vendorName)} · Date: ${today}</div>
+<h2>1. Engagement Overview</h2>
+<table>
+<tr><td class="k">Vendor</td><td>${esc(d.vendorName)}</td></tr>
+<tr><td class="k">Customer</td><td>${companyName}</td></tr>
+<tr><td class="k">Service Type</td><td>${labelStr('serviceType',d.serviceType)}</td></tr>
+<tr><td class="k">Estimated Value</td><td>${labelStr('spend',d.spend)}</td></tr>
+<tr><td class="k">Start Date</td><td><span class="fill">[Start date]</span></td></tr>
+<tr><td class="k">End Date</td><td><span class="fill">[End date]</span></td></tr>
+</table>
+<h2>2. Scope of Work</h2><p><span class="fill">[Detailed description of services to be provided, deliverables, methodology]</span></p>
+<h2>3. Deliverables and Milestones</h2><table>
+<tr><td class="k">Milestone</td><td>Due Date</td></tr>
+<tr><td><span class="fill">[Milestone 1]</span></td><td><span class="fill">[Date]</span></td></tr>
+<tr><td><span class="fill">[Milestone 2]</span></td><td><span class="fill">[Date]</span></td></tr>
+</table>
+<h2>4. Acceptance Criteria</h2><p><span class="fill">[Define what constitutes acceptance of deliverables]</span></p>
+<h2>5. Pricing</h2><p><span class="fill">[Fixed fee / time and materials / hourly rate]</span></p>
+<h2>6. Key Personnel</h2><p>Vendor PM: ${esc(d.contactName)||'<span class="fill">[Name]</span>'}<br>Customer PM: ${esc(d.requesterName)||'<span class="fill">[Name]</span>'}</p>
+<div class="signbox"><div class="l">For ${companyName}:</div><br><br><div>Signature: ___________________</div><div>Date: ${today}</div></div>
+<div class="signbox"><div class="l">For ${esc(d.vendorName)}:</div><br><br><div>Signature: ___________________</div><div>Date: ${today}</div></div>
+${foot}`,
+
+    'ICA': () => `${head}
+<h1>Independent Contractor Agreement</h1>
+<div class="meta">Reference: ICA-${v.id.slice(-6).toUpperCase()} · Date: ${today}</div>
+<p>This Independent Contractor Agreement is between <b>${companyName}</b> ("Company") and <b>${esc(d.contactName)||esc(d.vendorName)}</b> ("Contractor"), dated ${today}.</p>
+<h2>1. Engagement</h2><p>Company engages Contractor to perform services as an independent contractor, not as an employee. Contractor controls the manner and means of performance.</p>
+<h2>2. Services</h2><p>${labelStr('serviceType',d.serviceType)} services as defined in a separate SOW or work order.</p>
+<h2>3. Compensation</h2><p>Compensation as agreed in writing. Estimated annual value: ${labelStr('spend',d.spend)}. Contractor is responsible for all taxes, withholdings, and social charges.</p>
+<h2>4. IP Assignment</h2><p>All work product, including code, documents, designs, and inventions created by Contractor in connection with the services shall be the exclusive property of Company. Contractor hereby assigns all such rights to Company.</p>
+<h2>5. Confidentiality</h2><p>Contractor shall hold all Company information in confidence and shall not disclose or use it except for the benefit of Company.</p>
+<h2>6. Non-Solicitation</h2><p>For 12 months after termination, Contractor shall not solicit Company employees or customers.</p>
+<h2>7. Independent Status</h2><p>Contractor is not an employee. Contractor is not entitled to benefits, vacation, or other employee privileges. Contractor shall not represent themselves as an agent or employee of Company.</p>
+<h2>8. Termination</h2><p>Either party may terminate with 14 days written notice, or immediately for material breach.</p>
+<div class="signbox"><div class="l">For ${companyName}:</div><br><br><div>Signature: ___________________</div><div>Date: ${today}</div></div>
+<div class="signbox"><div class="l">Contractor:</div><br><br><div>Name: ${esc(d.contactName)||'<span class="fill">[Name]</span>'}</div><div>Signature: ___________________</div><div>Date: ${today}</div></div>
+${foot}`,
+
+    'AIR': () => `${head}
+<h1>AI / ML Service Review</h1>
+<div class="meta">Reference: AIR-${v.id.slice(-6).toUpperCase()} · Vendor: ${esc(d.vendorName)} · Date: ${today}</div>
+<p>This review is required for any vendor providing AI or machine learning services. Please answer all questions completely.</p>
+<h2>1. Service Description</h2>
+<table>
+<tr><td class="k">Brief description of AI service</td><td><span class="fill">[Describe what the AI does]</span></td></tr>
+<tr><td class="k">Primary use case</td><td><span class="fill">[Specific business use case]</span></td></tr>
+<tr><td class="k">Type of AI/ML</td><td>☐ LLM ☐ Computer Vision ☐ Predictive Analytics ☐ Other: <span class="fill">[Specify]</span></td></tr>
+</table>
+<h2>2. Data Inputs</h2>
+<table>
+<tr><td class="k">What data will we send to your system?</td><td><span class="fill">[List data types]</span></td></tr>
+<tr><td class="k">Will any PII be processed?</td><td>${d.piiAccess?'<b>YES</b> — DPA also required':'☐ Yes ☐ No'}</td></tr>
+<tr><td class="k">Data retention period</td><td><span class="fill">[Days/months]</span></td></tr>
+</table>
+<h2>3. Training Data</h2>
+<table>
+<tr><td class="k">Will our data be used to train your models?</td><td>☐ Yes ☐ No</td></tr>
+<tr><td class="k">If yes, can we opt out?</td><td>☐ Yes ☐ No</td></tr>
+<tr><td class="k">Data anonymization performed?</td><td>☐ Yes ☐ No — <span class="fill">[Describe method]</span></td></tr>
+</table>
+<h2>4. Model Hosting</h2>
+<table>
+<tr><td class="k">Hosting location</td><td><span class="fill">[Region/country]</span></td></tr>
+<tr><td class="k">Third-party model providers used</td><td><span class="fill">[OpenAI, Anthropic, etc.]</span></td></tr>
+<tr><td class="k">Are inputs sent to third-party APIs?</td><td>☐ Yes ☐ No</td></tr>
+</table>
+<h2>5. Output Rights</h2>
+<table>
+<tr><td class="k">Who owns the model output?</td><td>☐ Customer ☐ Vendor ☐ Shared</td></tr>
+<tr><td class="k">Output licensing terms</td><td><span class="fill">[Describe]</span></td></tr>
+</table>
+<h2>6. Bias and Quality</h2>
+<table>
+<tr><td class="k">Bias testing performed?</td><td><span class="fill">[Describe]</span></td></tr>
+<tr><td class="k">Accuracy/quality benchmarks</td><td><span class="fill">[Metrics]</span></td></tr>
+<tr><td class="k">Human-in-the-loop options</td><td>☐ Yes ☐ No</td></tr>
+</table>
+${foot}`,
+
+    'PIA': () => `${head}
+<h1>Privacy Impact Assessment</h1>
+<div class="meta">Reference: PIA-${v.id.slice(-6).toUpperCase()} · Vendor: ${esc(d.vendorName)} · Date: ${today}</div>
+<p>This PIA documents the personal data flows involved in the engagement with ${esc(d.vendorName)} and assesses associated privacy risks.</p>
+<h2>1. Processing Overview</h2>
+<table>
+<tr><td class="k">Purpose of processing</td><td>${labelStr('serviceType',d.serviceType)} service delivery</td></tr>
+<tr><td class="k">Legal basis (GDPR Art. 6)</td><td>☐ Contract ☐ Legitimate interest ☐ Consent ☐ Legal obligation</td></tr>
+<tr><td class="k">Volume of records</td><td><span class="fill">[Estimated count]</span></td></tr>
+</table>
+<h2>2. Data Categories</h2>
+<table>
+<tr><td class="k">Standard personal data</td><td><span class="fill">[Names, contacts, identifiers]</span></td></tr>
+<tr><td class="k">Special category data (Art. 9)</td><td>☐ None ☐ Health ☐ Biometric ☐ Other: <span class="fill">[Specify]</span></td></tr>
+<tr><td class="k">Children's data</td><td>☐ Yes ☐ No</td></tr>
+</table>
+<h2>3. Data Subjects</h2>
+<p><span class="fill">[Employees / customers / end-users / job applicants — describe categories]</span></p>
+<h2>4. Risk Assessment</h2>
+<table>
+<tr><td class="k">Risk: Unauthorized access</td><td>Likelihood: <span class="fill">[L/M/H]</span> · Impact: <span class="fill">[L/M/H]</span></td></tr>
+<tr><td class="k">Risk: Data loss</td><td>Likelihood: <span class="fill">[L/M/H]</span> · Impact: <span class="fill">[L/M/H]</span></td></tr>
+<tr><td class="k">Risk: Unlawful sharing with third parties</td><td>Likelihood: <span class="fill">[L/M/H]</span> · Impact: <span class="fill">[L/M/H]</span></td></tr>
+<tr><td class="k">Risk: Re-identification of anonymized data</td><td>Likelihood: <span class="fill">[L/M/H]</span> · Impact: <span class="fill">[L/M/H]</span></td></tr>
+</table>
+<h2>5. Mitigations</h2>
+<p><span class="fill">[Encryption, access controls, contractual terms via DPA, audit rights, etc.]</span></p>
+<h2>6. International Transfers</h2>
+<p>${d.country==='US'?'Transfer to US — SCCs required if no adequacy decision':d.country==='EU'?'EU/EEA — no additional safeguards required':d.country==='UK'?'UK — adequacy decision applies':'Transfer outside EEA — SCCs or other safeguards required'}</p>
+<h2>7. Conclusion</h2>
+<p>Residual risk: <span class="fill">[Low/Medium/High]</span><br>Approval: <span class="fill">[Approved / Approved with conditions / Rejected]</span></p>
+<div class="signbox"><div class="l">DPO / Privacy Officer:</div><br><br><div>Name: <span class="fill">[Name]</span></div><div>Signature: ___________________</div><div>Date: ${today}</div></div>
+${foot}`,
+
+    'COC': () => `${head}
+<h1>Certificate of Compliance</h1>
+<div class="meta">Reference: COC-${v.id.slice(-6).toUpperCase()} · Vendor: ${esc(d.vendorName)} · Date: ${today}</div>
+
+<p>This Certificate of Compliance ("Certificate") is issued by <b>${esc(d.vendorName)}</b> ("Vendor") to <b>${companyName}</b> ("Company") in connection with the provision of ${labelStr('serviceType',d.serviceType)} services.</p>
+
+<h2>1. Vendor Attestations</h2>
+<p>The Vendor hereby certifies and warrants that, as of the date of this Certificate and throughout the term of engagement:</p>
+
+<h2>2. Legal and Regulatory Compliance</h2>
+<table>
+<tr><td class="k">2.1 Business License</td><td>Vendor holds all required business licenses and registrations in its jurisdiction of operation (${d.country}).</td></tr>
+<tr><td class="k">2.2 Tax Compliance</td><td>Vendor is in good standing with applicable tax authorities and is current on all tax obligations.</td></tr>
+<tr><td class="k">2.3 Sanctions Screening</td><td>Vendor, its owners, and key personnel are not subject to any sanctions imposed by OFAC, the EU, UN, or other applicable sanctions regimes.</td></tr>
+<tr><td class="k">2.4 Anti-Bribery / FCPA</td><td>Vendor complies with the U.S. Foreign Corrupt Practices Act, the UK Bribery Act, and equivalent anti-corruption laws.</td></tr>
+<tr><td class="k">2.5 Anti-Money Laundering</td><td>Vendor maintains AML controls and has no known involvement in money laundering activities.</td></tr>
+</table>
+
+<h2>3. Labor and Employment</h2>
+<table>
+<tr><td class="k">3.1 Labor Law Compliance</td><td>Vendor complies with all applicable labor laws including minimum wage, working hours, and workplace safety.</td></tr>
+<tr><td class="k">3.2 No Forced or Child Labor</td><td>Vendor does not use forced, bonded, or child labor in any part of its operations or supply chain.</td></tr>
+<tr><td class="k">3.3 Non-Discrimination</td><td>Vendor maintains equal opportunity employment practices.</td></tr>
+</table>
+
+<h2>4. Data Protection and Privacy</h2>
+<table>
+<tr><td class="k">4.1 Data Protection Laws</td><td>Vendor complies with GDPR, CCPA, and other applicable data protection regulations.</td></tr>
+<tr><td class="k">4.2 Security Measures</td><td>Vendor implements industry-standard security measures appropriate to the nature of services.</td></tr>
+${d.piiAccess ? `<tr><td class="k">4.3 PII Handling</td><td>Vendor has executed a separate Data Processing Agreement and complies with all DPA obligations.</td></tr>` : ''}
+</table>
+
+<h2>5. Intellectual Property</h2>
+<p>Vendor warrants that its services and deliverables will not infringe upon any third-party intellectual property rights, and that it has obtained all necessary licenses for materials used in the provision of services.</p>
+
+<h2>6. Insurance</h2>
+<p>${d.insurance || d.onsiteWork ? 'Vendor maintains insurance coverage as specified in the master agreement, including general liability and, where applicable, professional indemnity and cyber liability.' : 'Vendor maintains commercially reasonable insurance coverage for its operations.'}</p>
+
+<h2>7. Code of Conduct</h2>
+<p>Vendor agrees to abide by ${companyName}'s Supplier Code of Conduct and to cascade equivalent standards to its own subcontractors and suppliers.</p>
+
+<h2>8. Conflicts of Interest</h2>
+<p>Vendor has disclosed all actual or potential conflicts of interest with ${companyName}, its officers, or employees. No undisclosed conflicts exist as of the date of this Certificate.</p>
+
+<h2>9. Notification of Changes</h2>
+<p>Vendor shall promptly notify ${companyName} of any material changes that would affect the accuracy of these attestations, including but not limited to: regulatory enforcement actions, material litigation, sanctions designations, or change of control.</p>
+
+<h2>10. Authority</h2>
+<p>The undersigned represents that they are duly authorized to execute this Certificate on behalf of the Vendor and that all statements herein are true and accurate to the best of their knowledge.</p>
+
+<div class="signbox">
+<div class="l">Vendor authorized signatory:</div><br><br>
+<div>Name: ${esc(d.contactName)||'<span class="fill">[Name]</span>'}</div>
+<div>Title: <span class="fill">[Title]</span></div>
+<div>Company: ${esc(d.vendorName)}</div>
+<div>Signature: ___________________</div>
+<div>Date: ${today}</div>
+</div>
+${foot}`,
+
+    'AUP': () => `${head}
+<h1>Acceptable Use Policy — Vendor Acknowledgment</h1>
+<div class="meta">Reference: AUP-${v.id.slice(-6).toUpperCase()} · Vendor: ${esc(d.vendorName)} · Date: ${today}</div>
+
+<p>This Acceptable Use Policy ("AUP") governs the use by <b>${esc(d.vendorName)}</b> ("Vendor") and its personnel of any ${companyName} systems, networks, data, equipment, or facilities ("Company Resources") in connection with the provision of services.</p>
+
+<h2>1. Scope</h2>
+<p>This AUP applies to all Vendor personnel, contractors, and agents who access Company Resources, whether on-site, remotely, or via any technical interface (including APIs, SSO, VPN, or similar).</p>
+
+<h2>2. Permitted Use</h2>
+<p>Company Resources may be used solely for the purpose of providing the services described in the master agreement. Any other use is strictly prohibited unless expressly authorized in writing by ${companyName}.</p>
+
+<h2>3. Prohibited Activities</h2>
+<p>Vendor and its personnel shall not:</p>
+<ol>
+<li>Access, attempt to access, or use any Company Resources for which they have not been granted explicit authorization</li>
+<li>Share access credentials, tokens, or authentication mechanisms with any third party, including other vendor personnel not directly assigned to the engagement</li>
+<li>Install, download, or use unauthorized software, including but not limited to file-sharing applications, cryptocurrency miners, or unapproved AI/ML tools</li>
+<li>Copy, download, transfer, or retain Company Data beyond what is strictly necessary for service delivery and authorized by the master agreement</li>
+<li>Use Company Resources to transmit, store, or process content that is unlawful, harassing, discriminatory, obscene, or otherwise inappropriate</li>
+<li>Attempt to circumvent, disable, or interfere with any security controls, monitoring systems, or access restrictions</li>
+<li>Engage in any activity that could compromise the confidentiality, integrity, or availability of Company Resources</li>
+<li>Use Company Resources for personal commercial gain or any activity unrelated to the services</li>
+<li>Reverse engineer, decompile, or attempt to derive source code from Company systems unless explicitly authorized</li>
+</ol>
+
+<h2>4. Data Handling</h2>
+<table>
+<tr><td class="k">4.1 Classification</td><td>Vendor shall treat all Company Data as Confidential Information unless explicitly designated as public.</td></tr>
+<tr><td class="k">4.2 Storage</td><td>Company Data shall be stored only on approved systems and locations. Removable media (USB drives, external disks) require prior written approval.</td></tr>
+<tr><td class="k">4.3 Transmission</td><td>Company Data in transit shall be encrypted using TLS 1.2 or higher.</td></tr>
+<tr><td class="k">4.4 Retention</td><td>Vendor shall retain Company Data only for the duration necessary to perform services, and shall delete or return all data upon engagement end.</td></tr>
+<tr><td class="k">4.5 AI / GenAI Tools</td><td>Company Data shall not be input into third-party generative AI tools (ChatGPT, Claude, Gemini, Copilot, etc.) without prior written authorization specifying the tool and data categories permitted.</td></tr>
+</table>
+
+<h2>5. Access Controls</h2>
+<table>
+<tr><td class="k">5.1 Authentication</td><td>All access to Company Resources requires unique, individually-attributable credentials. Shared accounts are prohibited.</td></tr>
+<tr><td class="k">5.2 Multi-Factor Authentication</td><td>MFA shall be enabled for all access where supported by Company systems.</td></tr>
+<tr><td class="k">5.3 Device Standards</td><td>Devices used to access Company Resources shall have current security patches, active anti-malware protection, and full-disk encryption.</td></tr>
+<tr><td class="k">5.4 Termination</td><td>Vendor shall immediately notify ${companyName} when any personnel with access leaves the engagement so access can be revoked.</td></tr>
+</table>
+
+<h2>6. Incident Reporting</h2>
+<p>Vendor shall report to ${companyName} within twenty-four (24) hours of becoming aware of any: (a) actual or suspected unauthorized access to Company Resources or Data; (b) loss or theft of devices containing Company Data; (c) malware infection on devices used for the engagement; or (d) any other security incident reasonably likely to impact ${companyName}.</p>
+
+<h2>7. Monitoring</h2>
+<p>Vendor acknowledges that ${companyName} may monitor, log, and audit use of Company Resources. Vendor personnel have no expectation of privacy with respect to activities conducted on Company Resources.</p>
+
+<h2>8. Personnel Training</h2>
+<p>Vendor shall ensure all personnel with access to Company Resources receive appropriate security awareness training, including specifically the contents of this AUP, prior to such access being granted.</p>
+
+<h2>9. Violations</h2>
+<p>Violations of this AUP may result in: (a) immediate suspension or revocation of access; (b) termination of the master agreement for cause; (c) financial liability for resulting damages; and (d) referral to law enforcement where criminal conduct is suspected.</p>
+
+<h2>10. Acknowledgment</h2>
+<p>The undersigned, on behalf of the Vendor, acknowledges that they have read and understood this Acceptable Use Policy and agrees that the Vendor and its personnel shall comply with all requirements set forth herein for the duration of the engagement with ${companyName}.</p>
+
+<div class="signbox">
+<div class="l">For ${esc(d.vendorName)}:</div><br><br>
+<div>Name: ${esc(d.contactName)||'<span class="fill">[Name]</span>'}</div>
+<div>Title: <span class="fill">[Title]</span></div>
+<div>Signature: ___________________</div>
+<div>Date: ${today}</div>
+</div>
+
+<div class="signbox">
+<div class="l">For ${companyName}:</div><br><br>
+<div>Name: <span class="fill">[Name]</span></div>
+<div>Title: <span class="fill">[Title]</span></div>
+<div>Signature: ___________________</div>
+<div>Date: ${today}</div>
+</div>
+${foot}`,
+
+    'SA': () => `${head}
+<h1>Service Agreement</h1>
+<div class="meta">Reference: SA-${v.id.slice(-6).toUpperCase()} · Date: ${today}</div>
+
+<p>This Service Agreement ("Agreement") is entered into as of <b>${today}</b> ("Effective Date") between:</p>
+
+<table>
+<tr><td class="k">Customer</td><td>${companyName} ("Customer" or "Client")</td></tr>
+<tr><td class="k">Service Provider</td><td>${esc(d.vendorName)} ("Service Provider" or "Vendor")</td></tr>
+<tr><td class="k">Contact (Service Provider)</td><td>${esc(d.contactName)||'<span class="fill">[Name]</span>'} — ${esc(d.contactEmail)||'<span class="fill">[Email]</span>'}</td></tr>
+<tr><td class="k">Contact (Customer)</td><td>${esc(d.requesterName)||'<span class="fill">[Name]</span>'} — ${esc(d.requesterEmail)||'<span class="fill">[Email]</span>'}</td></tr>
+</table>
+
+<h2>1. Services</h2>
+<p>The Service Provider shall provide professional services ("Services") to the Customer as described in one or more Statements of Work ("SOW") executed under this Agreement. Each SOW shall specify the scope, deliverables, timeline, fees, and acceptance criteria for the engagement. In case of conflict between this Agreement and an SOW, this Agreement shall prevail unless the SOW expressly states otherwise.</p>
+
+<h2>2. Term</h2>
+<p>This Agreement shall commence on the Effective Date and continue for an initial term of <span class="fill">[12 / 24 / 36]</span> months, after which it shall automatically renew for successive one-year periods unless either party provides written notice of non-renewal at least sixty (60) days prior to the end of the then-current term.</p>
+
+<h2>3. Fees and Payment</h2>
+<table>
+<tr><td class="k">Pricing Model</td><td>☐ Fixed Fee ☐ Time & Materials ☐ Hourly Rate ☐ Retainer</td></tr>
+<tr><td class="k">Estimated Annual Value</td><td>${labelStr('spend',d.spend)}</td></tr>
+<tr><td class="k">Currency</td><td><span class="fill">[USD / EUR / ILS]</span></td></tr>
+<tr><td class="k">Payment Terms</td><td>${d.paymentTerms==='nonstandard'?'<b>Non-standard</b> — as specified in SOW (subject to Finance approval)':'Net 30 days from receipt of valid invoice'}</td></tr>
+<tr><td class="k">Expenses</td><td>Pre-approved out-of-pocket expenses reimbursed at cost upon submission of receipts</td></tr>
+<tr><td class="k">Taxes</td><td>Fees are exclusive of applicable taxes. Customer responsible for VAT/sales tax where applicable.</td></tr>
+</table>
+
+<h2>4. Performance Standards</h2>
+<p>Service Provider shall perform the Services: (a) in a professional and workmanlike manner consistent with industry standards; (b) using qualified personnel with appropriate skills and experience; (c) in compliance with all applicable laws and regulations; and (d) in accordance with the timelines, milestones, and acceptance criteria set forth in each SOW.</p>
+
+<h2>5. Personnel</h2>
+<p>Service Provider shall designate a Project Manager responsible for the engagement. Key personnel assigned to the engagement shall not be replaced without the Customer's prior written consent, except in cases of resignation, illness, or termination of employment. Service Provider warrants that all personnel performing Services have entered into agreements containing confidentiality and IP assignment obligations sufficient to give effect to this Agreement.</p>
+
+<h2>6. Acceptance</h2>
+<p>Deliverables shall be deemed accepted upon: (a) Customer's express written acceptance; or (b) the expiration of fifteen (15) business days following delivery without Customer providing written notice of rejection specifying the deficiencies. Rejected deliverables shall be corrected by Service Provider at no additional cost within a reasonable period.</p>
+
+<h2>7. Intellectual Property</h2>
+<table>
+<tr><td class="k">7.1 Pre-Existing IP</td><td>Each party retains all rights in its pre-existing intellectual property. Neither party acquires rights in the other's pre-existing IP except as expressly granted herein.</td></tr>
+<tr><td class="k">7.2 Work Product</td><td>All deliverables, work product, and related materials created specifically for the Customer under this Agreement ("Work Product") shall be the exclusive property of the Customer upon payment of applicable fees. Service Provider hereby assigns all right, title, and interest in such Work Product to the Customer.</td></tr>
+<tr><td class="k">7.3 License to Pre-Existing IP</td><td>To the extent Work Product incorporates Service Provider's pre-existing IP, Service Provider grants the Customer a perpetual, worldwide, royalty-free, non-exclusive license to use such IP solely as embedded in the Work Product.</td></tr>
+<tr><td class="k">7.4 Residual Knowledge</td><td>Service Provider may use general skills, knowledge, and experience acquired during the engagement, provided no Customer Confidential Information is disclosed.</td></tr>
+</table>
+
+<h2>8. Confidentiality</h2>
+<p>Each party shall maintain the confidentiality of the other party's Confidential Information per the separate NDA executed between the parties. The confidentiality obligations herein supplement and do not replace those in the NDA.</p>
+
+${d.piiAccess ? `<h2>9. Data Protection</h2>
+<p>Where Service Provider processes personal data on behalf of the Customer, the parties shall execute a separate Data Processing Agreement (DPA) which is incorporated by reference into this Agreement. Service Provider shall comply with GDPR, CCPA, and other applicable data protection regulations.</p>` : ''}
+
+<h2>${d.piiAccess?'10':'9'}. Warranties</h2>
+<p>Service Provider warrants that: (a) it has full power and authority to enter into this Agreement; (b) the Services and Work Product will not infringe any third-party IP rights; (c) the Services will conform to the specifications in the applicable SOW; (d) it will comply with all applicable laws, including anti-bribery and data protection laws; and (e) the Work Product will be free from viruses, malware, or harmful code.</p>
+
+<h2>${d.piiAccess?'11':'10'}. Indemnification</h2>
+<p>Service Provider shall defend, indemnify, and hold harmless the Customer from any third-party claims arising from: (a) infringement of IP rights by the Services or Work Product; (b) Service Provider's breach of this Agreement; (c) negligence or willful misconduct of Service Provider or its personnel; or (d) breach of confidentiality or data protection obligations.</p>
+
+<h2>${d.piiAccess?'12':'11'}. Limitation of Liability</h2>
+<p>Except for liability arising from: (a) breach of confidentiality; (b) IP indemnification obligations; (c) gross negligence or willful misconduct; (d) breach of data protection obligations; or (e) personal injury or death — each party's aggregate liability under this Agreement shall not exceed the total fees paid or payable in the twelve (12) months preceding the claim. Neither party shall be liable for indirect, incidental, special, consequential, or punitive damages.</p>
+
+<h2>${d.piiAccess?'13':'12'}. Insurance</h2>
+<p>${d.insurance || d.onsiteWork ? 'Service Provider shall maintain, at its own expense, insurance coverage including: (a) Commercial General Liability of not less than $2,000,000 per occurrence; (b) Professional Indemnity / E&O insurance of not less than $2,000,000; and (c) where applicable, Cyber Liability insurance of not less than $1,000,000. Certificates of insurance shall be provided upon request.' : 'Service Provider shall maintain commercially reasonable insurance coverage appropriate to the nature of the Services, including professional indemnity coverage. Certificates available upon request.'}</p>
+
+<h2>${d.piiAccess?'14':'13'}. Termination</h2>
+<table>
+<tr><td class="k">For Convenience</td><td>Either party may terminate this Agreement or any SOW upon thirty (30) days' prior written notice.</td></tr>
+<tr><td class="k">For Cause</td><td>Either party may terminate immediately upon written notice if the other party: (a) materially breaches this Agreement and fails to cure within fifteen (15) days of written notice; (b) becomes insolvent or files for bankruptcy; or (c) ceases to operate in the ordinary course.</td></tr>
+<tr><td class="k">Effect of Termination</td><td>Upon termination: (a) Customer shall pay for Services rendered through the termination date; (b) Service Provider shall deliver all Work Product completed to date; (c) each party shall return or destroy the other's Confidential Information; (d) accrued rights and obligations shall survive.</td></tr>
+</table>
+
+<h2>${d.piiAccess?'15':'14'}. Non-Solicitation</h2>
+<p>During the term of this Agreement and for twelve (12) months thereafter, neither party shall directly solicit for employment any employee of the other party who has been substantively involved in the engagement, without the other party's prior written consent. General job postings and unsolicited applications are not considered a breach.</p>
+
+<h2>${d.piiAccess?'16':'15'}. Independent Contractor</h2>
+<p>Service Provider is an independent contractor and not an employee, agent, partner, or joint venturer of the Customer. Service Provider shall be solely responsible for all taxes, benefits, and obligations relating to its personnel.</p>
+
+<h2>${d.piiAccess?'17':'16'}. Governing Law and Disputes</h2>
+<p>This Agreement shall be governed by and construed in accordance with the laws of <span class="fill">[Israel / Customer jurisdiction]</span>, without regard to its conflict of laws principles. Any disputes arising under this Agreement shall be resolved exclusively in the competent courts of Tel Aviv-Jaffa, Israel.</p>
+
+<h2>${d.piiAccess?'18':'17'}. Miscellaneous</h2>
+<p>This Agreement, together with any SOWs and the NDA${d.piiAccess?' and DPA':''}, constitutes the entire agreement between the parties and supersedes all prior agreements relating to the subject matter herein. Amendments must be in writing and signed by both parties. If any provision is held unenforceable, the remainder shall continue in full force. Neither party may assign this Agreement without the other's prior written consent, except to a successor in a merger, acquisition, or sale of substantially all assets. Notices shall be in writing and effective upon delivery to the addresses set forth above.</p>
+
+<div class="signbox">
+<div class="l">For Customer (${companyName}):</div><br><br>
+<div>Name: <span class="fill">[Name]</span></div>
+<div>Title: <span class="fill">[Title]</span></div>
+<div>Signature: ___________________</div>
+<div>Date: ${today}</div>
+</div>
+
+<div class="signbox">
+<div class="l">For Service Provider (${esc(d.vendorName)}):</div><br><br>
+<div>Name: ${esc(d.contactName)||'<span class="fill">[Name]</span>'}</div>
+<div>Title: <span class="fill">[Title]</span></div>
+<div>Signature: ___________________</div>
+<div>Date: ${today}</div>
+</div>
+${foot}`,
+  };
+
+  // fallback generic template for keys without specific templates
+  if(!templates[key]){
+    return `${head}
+<h1>${key} — ${esc(d.vendorName)}</h1>
+<div class="meta">Document type: ${key} · Date: ${today}</div>
+<p>This document is a placeholder template for ${key}. In production, this would contain the specific content required for this document type.</p>
+<table>
+<tr><td class="k">Vendor</td><td>${esc(d.vendorName)}</td></tr>
+<tr><td class="k">Contact</td><td>${esc(d.contactName)||'—'}</td></tr>
+<tr><td class="k">Country</td><td>${d.country}</td></tr>
+<tr><td class="k">Service</td><td>${labelStr('serviceType',d.serviceType)}</td></tr>
+<tr><td class="k">Annual Spend</td><td>${labelStr('spend',d.spend)}</td></tr>
+</table>
+<p style="margin-top:24pt"><span class="fill">[Complete document content to be added based on ${key} requirements]</span></p>
+${foot}`;
+  }
+
+  return templates[key]();
+}
+
+// ═══════════════════════════════════════════════════
+// EMAIL INTEGRATION
+// ═══════════════════════════════════════════════════
+const DEPT_EMAILS = {
+  'Legal':'legal@liveu.tv',
+  'Security':'security@liveu.tv',
+  'Finance':'finance@liveu.tv',
+  'Procurement':'procurement@liveu.tv',
+  'Operations':'operations@liveu.tv',
+  'Privacy':'privacy@liveu.tv',
+  'IT':'it@liveu.tv',
+  'HR':'hr@liveu.tv'
+};
+
+function emailGroup(vendorId, group){
+  state.modalContext = {vendorId, type:'group', group};
+  buildModal();
+}
+
+function openEmailModal(vendorId, type){
+  state.modalContext = {vendorId, type};
+  buildModal();
+}
+
+function buildModal(){
+  const ctx = state.modalContext;
+  const v = loadVendors().find(x=>x.id===ctx.vendorId);
+  if(!v) return;
+
+  let recipients, subject, body, docs;
+  if(ctx.type === 'full'){
+    const groups = [...new Set(v.plan.docs.map(d=>d.group))];
+    recipients = groups.map(g=>DEPT_EMAILS[g]).filter(Boolean).join(',');
+    subject = `[OnboardIQ] Full vendor package — ${v.data.vendorName} (${v.plan.risk} Risk)`;
+    docs = v.plan.docs.filter(d => d.generatable);
+    body = buildEmailBody(v, 'all', docs);
+    document.getElementById('modal-title').textContent = 'Send full vendor package';
+  } else {
+    recipients = DEPT_EMAILS[ctx.group] || '';
+    subject = `[OnboardIQ] ${ctx.group} review — ${v.data.vendorName}`;
+    docs = v.plan.docs.filter(d => d.group === ctx.group && d.generatable);
+    body = buildEmailBody(v, ctx.group, docs);
+    document.getElementById('modal-title').textContent = `Send to ${ctx.group}`;
+  }
+
+  state.modalContext.recipients = recipients;
+  state.modalContext.subject = subject;
+  state.modalContext.body = body;
+  state.modalContext.docs = docs;
+
+  document.getElementById('modal-files').innerHTML = docs.length ? docs.map(d => `<span class="file-chip">${d.key}_${v.data.vendorName.replace(/\s+/g,'_')}.doc</span>`).join('') : '<span style="color:var(--muted);font-size:13px">No generatable documents for this group</span>';
+  document.getElementById('modal-email-preview').textContent = `To: ${recipients}\nSubject: ${subject}\n\n${body}`;
+  document.getElementById('modal-email').classList.add('open');
+}
+
+function buildEmailBody(v, group, docs){
+  const d = v.data, p = v.plan;
+  const greeting = group === 'all' ? 'Team' : `${group} team`;
+  return `Hi ${greeting},
+
+Please find attached the onboarding package for a new vendor request.
+
+VENDOR DETAILS
+━━━━━━━━━━━━━━━━━━━━━━
+Vendor: ${d.vendorName}
+Country: ${d.country}
+Service Type: ${labelStr('serviceType',d.serviceType)}
+Annual Spend: ${labelStr('spend',d.spend)}
+Risk Tier: ${p.risk} (score ${p.riskScore})
+Estimated Timeline: ${p.timeline}
+
+VENDOR CONTACT
+━━━━━━━━━━━━━━━━━━━━━━
+${d.contactName || '[Not provided]'}
+${d.contactEmail || ''}
+
+REQUESTER
+━━━━━━━━━━━━━━━━━━━━━━
+${d.requesterName || '[Not provided]'}
+${d.requesterEmail || ''}
+
+ATTACHED DOCUMENTS (${docs.length})
+━━━━━━━━━━━━━━━━━━━━━━
+${docs.map(doc => `• ${doc.name} (${doc.key}) — ${doc.desc}`).join('\n')}
+
+REQUEST
+━━━━━━━━━━━━━━━━━━━━━━
+${group === 'all'
+  ? 'Please review the attached documents and complete the items relevant to your function. Reply with any questions or required modifications.'
+  : `Please review the attached ${group} documents and provide your sign-off or required revisions.`}
+
+This package was generated automatically by OnboardIQ.
+
+— ${d.requesterName || 'OnboardIQ'}
+${d.requesterEmail || ''}`;
+}
+
+function downloadAllForModal(){
+  const ctx = state.modalContext;
+  const v = loadVendors().find(x=>x.id===ctx.vendorId);
+  if(!v) return;
+  ctx.docs.forEach((doc, i) => {
+    setTimeout(() => downloadDoc(ctx.vendorId, doc.key), i * 250);
+  });
+}
+
+function openMailClient(){
+  const ctx = state.modalContext;
+  const v = loadVendors().find(x=>x.id===ctx.vendorId);
+  if(!v) return;
+  const mailto = `mailto:${ctx.recipients}?subject=${encodeURIComponent(ctx.subject)}&body=${encodeURIComponent(ctx.body)}`;
+  window.location.href = mailto;
+
+  const vendors = loadVendors();
+  const vendor = vendors.find(x=>x.id===ctx.vendorId);
+  const recipients = ctx.type === 'full' ? 'all departments' : ctx.group;
+  vendor.emailsSent.push({time:new Date().toISOString(), to:recipients, docCount:ctx.docs.length});
+  vendor.history.push({time:new Date().toISOString(), text:`Email package sent to ${recipients} (${ctx.docs.length} docs)`});
+  if(vendor.status === 'pending') vendor.status = 'in_review';
+  saveVendors(vendors);
+
+  setTimeout(() => {
+    closeModal();
+    renderVendorDetail(ctx.vendorId);
+  }, 500);
+}
+
+function closeModal(){
+  document.getElementById('modal-email').classList.remove('open');
+  state.modalContext = null;
+}
+
+// ═══════════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════════
+function exportAllVendors(){
+  const vendors = loadVendors();
+  if(!vendors.length){ alert('No vendors to export.'); return; }
+  const headers = ['ID','Vendor Name','Contact','Country','Service','Risk','Risk Score','Status','Annual Spend','Docs Required','Docs Completed','Created','Updated'];
+  const rows = vendors.map(v => [
+    v.id, v.data.vendorName, v.data.contactName || '', v.data.country,
+    labelStr('serviceType',v.data.serviceType), v.plan.risk, v.plan.riskScore,
+    statusLabel(v.status), labelStr('spend',v.data.spend),
+    v.plan.docs.length, v.docsCompleted.length, v.createdAt, v.updatedAt
+  ]);
+  const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['\ufeff'+csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `onboardiq_vendors_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+// ═══════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════
+function renderUserChip(){
+  const u = currentUser();
+  if(!u) return;
+  const chip = document.getElementById('user-chip');
+  if(!chip) return;
+  const initials = (u.name || u.email).split(/[\s@]/).filter(Boolean).map(s=>s[0]).join('').slice(0,2).toUpperCase();
+  chip.classList.toggle('dev', !!u.isDev);
+  chip.innerHTML = `
+    <div class="user-avatar">${initials}</div>
+    <div class="user-info">
+      <div class="user-name">${esc(u.name)}</div>
+      <div class="user-role">${u.isDev ? '⚠ DEV MODE' : (u.role === 'admin' ? '★ Admin' : 'Requester')}</div>
+    </div>
+  `;
+  chip.title = u.isDev
+    ? 'Running without proxy auth — local development mode. In production, Authentik provides identity.'
+    : `${u.email}\nGroups: ${u.groups.join(', ') || 'none'}`;
+}
+
+showView('home');
+updateBadge();
+renderUserChip();
+
+document.getElementById('modal-email').addEventListener('click', e => {
+  if(e.target.id === 'modal-email') closeModal();
+});
+document.getElementById('modal-docusign').addEventListener('click', e => {
+  if(e.target.id === 'modal-docusign') closeDocuSignModal();
+});
+</script>
+</body>
+</html>

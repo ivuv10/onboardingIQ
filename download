@@ -1,0 +1,40 @@
+# OnboardIQ — Files excluded from Docker build context
+
+# Version control
+.git
+.gitignore
+.gitlab-ci.yml
+
+# Documentation
+README.md
+*.md
+
+# IDE / editor
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Node (if a backend is added later)
+node_modules
+npm-debug.log
+
+# Python (if a backend is added later)
+__pycache__
+*.pyc
+venv
+.env
+
+# Local test artifacts
+test/
+tests/
+
+# OS files
+.DS_Store
+Thumbs.db
